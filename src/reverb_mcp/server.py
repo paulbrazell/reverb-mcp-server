@@ -149,7 +149,7 @@ def search_sold_listings(  # noqa: PLR0913
 
 @mcp.tool()
 def get_price_guide(query: str) -> str:
-    """Fetch Reverb price guide / comparison shopping data."""
+    """Fetch comparison pages with current asking prices. These do not provide sold medians."""
     return json.dumps(pricing.get_price_guide(_get_client(), query=query))
 
 

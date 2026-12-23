@@ -430,7 +430,7 @@ Translate price_asc and price_desc to price|asc and price|desc, then sort the re
 |---|---|---|---|---|
 | `search_listings` | GET | `/listings` | `query` | `category_uuid`, `condition`, `price_min`, `price_max`, `make`, `model`, `year`, `sort` (price_asc/price_desc/date), `state` (live/sold), `page`, `per_page` |
 | `search_sold_listings` | GET | `/listings` | `query` | same as above, `state` forced to `sold` |
-| `get_price_guide` | GET | `/comparison_shopping` | `query` | — |
+| `get_price_guide` | GET | `/comparison_shopping` | `query` | Asking prices only |
 
 `search_sold_listings` calls `search_listings(state="sold")`. Translate that tool argument to `show_only_sold=true` on GET /listings. Reverb ignores the HTTP parameter `state=sold`. Reject sold searches containing any result without `state.slug == "sold"`, including on later pages.
 
