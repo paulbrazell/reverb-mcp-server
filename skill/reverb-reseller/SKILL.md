@@ -162,8 +162,8 @@ Use when you want to buy underpriced gear and resell at market. Two modes:
 
 Results come back in a single `deals` list. Each entry has a `no_comps` flag:
 
-- `no_comps: false` - compared against a price guide median. Has `market_price`, `discount_pct`, `est_profit_usd`. Sorted by profit.
-- `no_comps: true` - no price guide median available (thin market). Shows the cheapest active listing for that model. `market_price`, `discount_pct`, `est_profit_usd` are null. Sorted by price after the comped deals.
+- `no_comps: false` - compared against 5–10 distinct matching USD sold listing prices, which may differ from accepted offers. Has `market_price`, `discount_pct`, `est_profit_usd`. Sorted by profit.
+- `no_comps: true` - fewer than five matching sold listings (thin market). Shows the cheapest active listing for that model. `market_price`, `discount_pct`, `est_profit_usd` are null. Sorted by price after the comped deals.
 
 Tips:
 

@@ -208,27 +208,41 @@ class TestFindDeals:
     def _ok(listings: list[dict[str, Any]]) -> dict[str, Any]:
         return {"success": True, "data": {"listings": listings, "total": len(listings)}, "error": None}
 
-    @staticmethod
-    def _price_guide(mid: str) -> dict[str, Any]:
-        lo = str(round(float(mid) * 0.8, 2))
-        hi = str(round(float(mid) * 1.2, 2))
-        return {
-            "success": True,
-            "data": {
-                "estimated_value": {
-                    "price_low": {"amount": lo, "currency": "USD"},
-                    "price_med": {"amount": mid, "currency": "USD"},
-                    "price_high": {"amount": hi, "currency": "USD"},
-                }
-            },
-            "error": None,
-        }
+    def test_matching_sold_sample(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.tools.pricing import find_deals
+
+        active = self._listing(1, "Acme", "Fuzz", "100")
+        sold = [
+            self._listing(i, "Acme", "Fuzz", str(price))
+            for i, price in enumerate([180, 190, 200, 210, 800, 999, 999, 999], 2)
+        ]
+        for row in sold:
+            row["state"] = {"slug": "sold"}
+        sold[5]["model"] = "Fuzz Jr"
+        sold[6]["price"]["currency"] = "EUR"
+        sold[7]["id"] = sold[0]["id"]
+        mock_client.get.side_effect = [{"listings": [active]}, {"listings": sold}]
+        deal = find_deals(mock_client, query="Acme Fuzz")["data"]["deals"][0]
+        assert deal["market_price"] == 200
+        assert deal["comp_count"] == 5
+        assert deal["price_basis"] == "sold_listing_prices"
+
+    def test_sparse_sold_sample(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.tools.pricing import find_deals
+
+        active = self._listing(1, "Acme", "Fuzz", "100")
+        sold = self._listing(2, "Acme", "Fuzz", "999")
+        sold["state"] = {"slug": "sold"}
+        mock_client.get.side_effect = [{"listings": [active]}, {"listings": [sold]}]
+        deal = find_deals(mock_client, query="Acme Fuzz")["data"]["deals"][0]
+        assert deal["no_comps"] is True
+        assert deal["market_price"] is None
 
     def test_success_returns_deal(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
         active = [self._listing(1, "Make Noise", "Morphagene", "350.00")]
 
         mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
-        mocker.patch("reverb_mcp.tools.pricing.get_price_guide", return_value=self._price_guide("460.00"))
+        mocker.patch("reverb_mcp.tools.pricing._sold_prices", return_value=[460.00] * 5)
 
         from reverb_mcp.tools.pricing import find_deals
 
@@ -254,12 +268,12 @@ class TestFindDeals:
     def test_thin_market_returns_cheapest_with_no_comps_flag(
         self, mock_client: MagicMock, mocker: MockerFixture
     ) -> None:
-        """No price guide data: return cheapest listing in deals with no_comps=True."""
+        """No sold sample data: return cheapest listing in deals with no_comps=True."""
         active = [self._listing(1, "Obscure", "Module", "300.00")]
-        no_data = {"success": True, "data": {"estimated_value": None}, "error": None}
+        no_data = []
 
         mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
-        mocker.patch("reverb_mcp.tools.pricing.get_price_guide", return_value=no_data)
+        mocker.patch("reverb_mcp.tools.pricing._sold_prices", return_value=no_data)
 
         from reverb_mcp.tools.pricing import find_deals
 
@@ -279,7 +293,7 @@ class TestFindDeals:
         active = [self._listing(1, "Make Noise", "Maths", "255.00")]
 
         mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
-        mocker.patch("reverb_mcp.tools.pricing.get_price_guide", return_value=self._price_guide("260.00"))
+        mocker.patch("reverb_mcp.tools.pricing._sold_prices", return_value=[260.00] * 5)
 
         from reverb_mcp.tools.pricing import find_deals
 
@@ -292,7 +306,7 @@ class TestFindDeals:
         active = [self._listing(1, "Make Noise", "Maths", "250.00")]
 
         mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
-        mocker.patch("reverb_mcp.tools.pricing.get_price_guide", return_value=self._price_guide("278.00"))
+        mocker.patch("reverb_mcp.tools.pricing._sold_prices", return_value=[278.00] * 5)
 
         from reverb_mcp.tools.pricing import find_deals
 
@@ -322,8 +336,8 @@ class TestFindDeals:
 
         mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
         mocker.patch(
-            "reverb_mcp.tools.pricing.get_price_guide",
-            side_effect=[self._price_guide("400.00"), self._price_guide("500.00")],
+            "reverb_mcp.tools.pricing._sold_prices",
+            side_effect=[[400.00] * 5, [500.00] * 5],
         )
 
         from reverb_mcp.tools.pricing import find_deals
@@ -346,7 +360,7 @@ class TestFindDeals:
         ]
 
         mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
-        mocker.patch("reverb_mcp.tools.pricing.get_price_guide", return_value=self._price_guide("460.00"))
+        mocker.patch("reverb_mcp.tools.pricing._sold_prices", return_value=[460.00] * 5)
 
         from reverb_mcp.tools.pricing import find_deals
 
@@ -356,17 +370,17 @@ class TestFindDeals:
         assert result["data"]["total_scanned"] == 3
         assert len(result["data"]["deals"]) == 1
 
-    def test_multiple_listings_same_make_model_one_price_guide_fetch(
+    def test_multiple_listings_same_make_model_one_sold_comps_fetch(
         self, mock_client: MagicMock, mocker: MockerFixture
     ) -> None:
-        """Two active listings with the same make+model must share a single price guide fetch."""
+        """Two active listings with the same make+model must share a single sold sample fetch."""
         active = [
             self._listing(1, "Intellijel", "Sealegs", "320.00"),
             self._listing(2, "Intellijel", "Sealegs", "310.00"),
         ]
 
         mock_search = mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
-        mock_guide = mocker.patch("reverb_mcp.tools.pricing.get_price_guide", return_value=self._price_guide("420.00"))
+        mock_guide = mocker.patch("reverb_mcp.tools.pricing._sold_prices", return_value=[420.00] * 5)
 
         from reverb_mcp.tools.pricing import find_deals
 
@@ -378,18 +392,18 @@ class TestFindDeals:
         mock_search.assert_called_once()
         assert result["data"]["deals"][0]["competition_count"] == 2
 
-    def test_price_guide_failure_skips_item(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
-        """A price guide failure for one make+model skips that item without failing overall."""
+    def test_sold_comps_failure_skips_item(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
+        """A sold sample failure for one make+model skips that item without failing overall."""
         active = [
             self._listing(1, "Make Noise", "Morphagene", "300.00"),
             self._listing(2, "Mutable Instruments", "Braids", "200.00"),
         ]
-        guide_err = {"success": False, "data": {}, "error": {"code": "api_error", "message": "timeout"}}
+        guide_err = None
 
         mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
         mocker.patch(
-            "reverb_mcp.tools.pricing.get_price_guide",
-            side_effect=[guide_err, self._price_guide("500.00")],
+            "reverb_mcp.tools.pricing._sold_prices",
+            side_effect=[guide_err, [500.00] * 5],
         )
 
         from reverb_mcp.tools.pricing import find_deals
@@ -406,12 +420,12 @@ class TestFindDeals:
             self._listing(1, "Make Noise", "Morphagene", "300.00"),
             self._listing(2, "Obscure", "Module", "100.00"),
         ]
-        no_data = {"success": True, "data": {"estimated_value": None}, "error": None}
+        no_data = []
 
         mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
         mocker.patch(
-            "reverb_mcp.tools.pricing.get_price_guide",
-            side_effect=[self._price_guide("450.00"), no_data],
+            "reverb_mcp.tools.pricing._sold_prices",
+            side_effect=[[450.00] * 5, no_data],
         )
 
         from reverb_mcp.tools.pricing import find_deals
@@ -427,12 +441,12 @@ class TestFindDeals:
         no_comps = [d for d in data["deals"] if d["no_comps"]]
         assert len(no_comps) == 1
 
-    def test_condition_passed_to_active_search_only(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
-        """condition is forwarded to search_listings; get_price_guide takes only query."""
+    def test_condition_passed_to_both_searches(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
+        """Apply the requested condition to both samples."""
         active = [self._listing(1, "Make Noise", "Morphagene", "350.00", condition="Excellent")]
 
         mock_search = mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
-        mock_guide = mocker.patch("reverb_mcp.tools.pricing.get_price_guide", return_value=self._price_guide("460.00"))
+        mock_guide = mocker.patch("reverb_mcp.tools.pricing._sold_prices", return_value=[460.00] * 5)
 
         from reverb_mcp.tools.pricing import find_deals
 
@@ -442,7 +456,7 @@ class TestFindDeals:
         assert search_kwargs.get("condition") == "excellent"
 
         _, guide_kwargs = mock_guide.call_args
-        assert "condition" not in guide_kwargs
+        assert guide_kwargs["condition"] == "excellent"
 
     def test_thin_market_one_deal_per_make_model(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
         """Multiple thin-market listings for the same make+model yield only the cheapest one in deals."""
@@ -451,10 +465,10 @@ class TestFindDeals:
             self._listing(2, "Obscure", "Module", "250.00"),
             self._listing(3, "Obscure", "Module", "280.00"),
         ]
-        no_data = {"success": True, "data": {"estimated_value": None}, "error": None}
+        no_data = []
 
         mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
-        mocker.patch("reverb_mcp.tools.pricing.get_price_guide", return_value=no_data)
+        mocker.patch("reverb_mcp.tools.pricing._sold_prices", return_value=no_data)
 
         from reverb_mcp.tools.pricing import find_deals
 
@@ -475,10 +489,10 @@ class TestFindDeals:
             self._listing(2, "Beta", "Two", "100.00"),
             self._listing(3, "Gamma", "Three", "150.00"),
         ]
-        no_data = {"success": True, "data": {"estimated_value": None}, "error": None}
+        no_data = []
 
         mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
-        mocker.patch("reverb_mcp.tools.pricing.get_price_guide", return_value=no_data)
+        mocker.patch("reverb_mcp.tools.pricing._sold_prices", return_value=no_data)
 
         from reverb_mcp.tools.pricing import find_deals
 
@@ -488,14 +502,14 @@ class TestFindDeals:
         prices = [d["list_price"] for d in no_comps]
         assert prices == sorted(prices)
 
-    def test_no_comps_flag_absent_when_price_guide_available(
+    def test_no_comps_flag_absent_when_sold_comps_available(
         self, mock_client: MagicMock, mocker: MockerFixture
     ) -> None:
-        """Deals with price guide data must have no_comps=False."""
+        """Deals with sold sample data must have no_comps=False."""
         active = [self._listing(1, "Make Noise", "Morphagene", "350.00")]
 
         mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
-        mocker.patch("reverb_mcp.tools.pricing.get_price_guide", return_value=self._price_guide("460.00"))
+        mocker.patch("reverb_mcp.tools.pricing._sold_prices", return_value=[460.00] * 5)
 
         from reverb_mcp.tools.pricing import find_deals
 
@@ -513,14 +527,14 @@ class TestFindDeals:
             self._listing(1, "Make Noise", "Morphagene", "350.00"),
             self._listing(2, "Obscure", "Module", "100.00"),
         ]
-        no_data = {"success": True, "data": {"estimated_value": None}, "error": None}
+        no_data = []
 
         mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
         # side_effect order matches dict insertion order of groups (Python 3.7+):
         # Make Noise is inserted first, Obscure second.
         mocker.patch(
-            "reverb_mcp.tools.pricing.get_price_guide",
-            side_effect=[self._price_guide("460.00"), no_data],
+            "reverb_mcp.tools.pricing._sold_prices",
+            side_effect=[[460.00] * 5, no_data],
         )
 
         from reverb_mcp.tools.pricing import find_deals
