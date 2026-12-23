@@ -367,29 +367,26 @@ class TestUpdateListingImages:
 class TestCreateSale:
     """Tests for create_sale tool."""
 
-    def test_success_with_percentage(self, mock_client: MagicMock) -> None:
-        mock_client.post.return_value = {"id": 99}
-
+    def test_enroll(self, mock_client: MagicMock) -> None:
         from reverb_mcp.tools.listings import create_sale
 
-        result = create_sale(mock_client, listing_id=12345, percentage=10)
-        assert result["success"] is True
-        assert result["data"]["listing_id"] == 12345
-        assert result["data"]["created"] is True
-        payload = mock_client.post.call_args[1]["json_body"]
-        assert payload["percentage"] == 10
+        mock_client.post.return_value = {"results": [{"listing_id": "42", "success": True}]}
+        result = create_sale(mock_client, listing_id=42, sale_id=7)
+        assert result["data"]["added"]
+        mock_client.post.assert_called_once_with("/sales/7/listings", json_body={"listing_ids": ["42"]})
 
-    def test_success_with_sale_price(self, mock_client: MagicMock) -> None:
-        mock_client.post.return_value = {"id": 99}
-
+    def test_no_sale(self, mock_client: MagicMock) -> None:
         from reverb_mcp.tools.listings import create_sale
 
-        result = create_sale(mock_client, listing_id=12345, sale_price="999.00")
-        assert result["success"] is True
-        assert result["data"]["listing_id"] == 12345
-        assert result["data"]["created"] is True
-        payload = mock_client.post.call_args[1]["json_body"]
-        assert payload["sale_price"] == "999.00"
+        assert not create_sale(mock_client, listing_id=42)["success"]
+        mock_client.post.assert_not_called()
+
+    @pytest.mark.parametrize("row", [{"listing_id": 42, "success": False}, {"listing_id": 43, "success": True}])
+    def test_rejection(self, mock_client: MagicMock, row: dict[str, Any]) -> None:
+        from reverb_mcp.tools.listings import create_sale
+
+        mock_client.post.return_value = {"results": [row]}
+        assert not create_sale(mock_client, listing_id=42, sale_id=7)["success"]
 
     def test_missing_listing_id(self, mock_client: MagicMock) -> None:
         from reverb_mcp.tools.listings import create_sale
@@ -403,7 +400,7 @@ class TestCreateSale:
         from reverb_mcp.tools.listings import create_sale
 
         mock_client.post.side_effect = ReverbMCPError("Error")
-        result = create_sale(mock_client, listing_id=12345, percentage=10)
+        result = create_sale(mock_client, listing_id=12345, sale_id=7)
         assert result["success"] is False
 
 

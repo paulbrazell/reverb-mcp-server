@@ -394,7 +394,7 @@ Every tool function lives in `tools/` and returns `ToolResult`. Each tool receiv
 | `update_listing_images` | PUT | `/listings/{listing_id}` | `listing_id`, `photos` (list of URLs) | `photo_upload_method` (`override_position` to reorder) |
 | `delete_listing_image` | DELETE | `/listings/{listing_id}/images/{image_id}` | `listing_id`, `image_id` | — |
 | `bump_listing` | POST | `/my/listings/{listing_id}/bump` | `listing_id` | — |
-| `create_sale` | POST | `/my/listings/{listing_id}/sales` | `listing_id` | `percentage`, `sale_price` |
+| `create_sale` | POST | `/sales/{sale_id}/listings` | `listing_id`, existing `sale_id` | — |
 | `send_direct_offer` | POST | from `_links` | `listing_id`, `price` | `shipping` |
 
 When building the create/update payload:

@@ -72,7 +72,7 @@ reverb-mcp
 | `find_my_listings` | Search your listings by state, SKU, or query |
 | `delete_draft` | Delete a draft listing |
 | `bump_listing` | Bump a listing to top of search |
-| `create_sale` | Create a sale on a listing |
+| `create_sale` | Add a listing to an existing sale using sale_id. Set the discount on Reverb first. |
 | `update_listing_images` | Replace or reorder listing photos |
 | `delete_listing_image` | Remove a photo from a listing |
 

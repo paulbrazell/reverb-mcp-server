@@ -362,16 +362,9 @@ def bump_listing(listing_id: int) -> str:
 
 
 @mcp.tool()
-def create_sale(
-    listing_id: int,
-    *,
-    percentage: int | None = None,
-    sale_price: str | None = None,
-) -> str:
-    """Create a sale on a listing."""
-    return json.dumps(
-        listings.create_sale(_get_client(), listing_id=listing_id, percentage=percentage, sale_price=sale_price)
-    )
+def create_sale(listing_id: int, sale_id: int) -> str:
+    """Add a listing to an existing sale. Create the campaign and set discounts on Reverb first."""
+    return json.dumps(listings.create_sale(_get_client(), listing_id=listing_id, sale_id=sale_id))
 
 
 @mcp.tool()

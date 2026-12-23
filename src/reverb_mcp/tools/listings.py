@@ -319,30 +319,25 @@ def bump_listing(client: ReverbClient, *, listing_id: int) -> ToolResult:
     return success_result({"listing_id": listing_id, "bumped": True})
 
 
-def create_sale(
-    client: ReverbClient,
-    *,
-    listing_id: int,
-    percentage: int | None = None,
-    sale_price: str | None = None,
-) -> ToolResult:
-    """Create a sale on a listing."""
-    if not listing_id:
-        return error_result("validation_error", "listing_id is required.")
-
-    payload: dict[str, Any] = {}
-    if percentage is not None:
-        payload["percentage"] = percentage
-    if sale_price is not None:
-        payload["sale_price"] = sale_price
-
+def create_sale(client: ReverbClient, *, listing_id: int, sale_id: int | None = None) -> ToolResult:
+    """Enroll a listing in an existing Reverb sale and verify the per-listing result."""
+    if listing_id <= 0:
+        return error_result("validation_error", "listing_id must be positive.")
+    if sale_id is None or sale_id <= 0:
+        return error_result("validation_error", "An existing positive sale_id is required.")
     try:
-        client.post(f"/my/listings/{listing_id}/sales", json_body=payload)
+        response = client.post(f"/sales/{sale_id}/listings", json_body={"listing_ids": [str(listing_id)]})
     except ReverbMCPError as exc:
         logger.exception("create_sale failed")
         return error_result("api_error", str(exc))
-
-    return success_result({"listing_id": listing_id, "created": True})
+    for row in response.get("results", []):
+        if str(row.get("listing_id")) == str(listing_id):
+            if row.get("success") is True:
+                return success_result({"listing_id": listing_id, "sale_id": sale_id, "added": True})
+            return error_result("api_error", row.get("message") or "Reverb rejected sale enrollment.")
+    return error_result(
+        "api_error", "Reverb did not confirm this listing's enrollment. Check the sale before retrying."
+    )
 
 
 def send_direct_offer(  # noqa: PLR0911  # early-return pattern for validation and error branches
