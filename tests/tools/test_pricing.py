@@ -227,6 +227,18 @@ class TestFindDeals:
         assert deal["comp_count"] == 5
         assert deal["price_basis"] == "sold_listing_prices"
 
+    def test_new_items_cannot_price_used_deals(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.tools.pricing import find_deals
+
+        active = self._listing(1, "Acme", "Fuzz", "100", "Very Good")
+        sold = [self._listing(i, "Acme", "Fuzz", "250", "Brand New") for i in range(2, 8)]
+        for row in sold:
+            row["state"] = {"slug": "sold"}
+        mock_client.get.side_effect = [{"listings": [active]}, {"listings": sold}]
+        result = find_deals(mock_client, query="Acme Fuzz")
+        assert result["data"]["deals"][0]["no_comps"]
+        assert mock_client.get.call_args.kwargs["params"]["condition"] == "very-good"
+
     def test_sparse_sold_sample(self, mock_client: MagicMock) -> None:
         from reverb_mcp.tools.pricing import find_deals
 

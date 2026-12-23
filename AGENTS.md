@@ -503,7 +503,7 @@ Body: instruct the model to search active and sold listings, compute price distr
 
 ### `find_arbitrage_deals`
 
-Use 5–10 distinct matching USD sold listing prices as a proxy, with comp_count and price_basis.
+Use 5–10 distinct USD sold listing prices matching make, model and condition as a proxy, with comp_count and price_basis.
 
 Arguments: `query` (string, optional), `category_uuid` (string, optional), `max_price` (string, optional), `condition` (string, optional), `min_discount_pct` (string, optional, default "15").
 Body: instruct the model to call `find_deals` with the provided filters, then present results ranked by estimated profit. At least one of `query` or `category_uuid` is required.
