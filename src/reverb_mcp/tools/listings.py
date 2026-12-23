@@ -305,13 +305,19 @@ def delete_listing_image(client: ReverbClient, *, listing_id: int, image_id: int
     )
 
 
-def bump_listing(client: ReverbClient, *, listing_id: int) -> ToolResult:
-    """Bump a listing to the top of search results."""
+def bump_listing(client: ReverbClient, *, listing_id: int, bid_percent: float | None = None) -> ToolResult:
+    """Place a paid bump bid after verifying the selected percentage is offered."""
     if not listing_id:
         return error_result("validation_error", "listing_id is required.")
 
+    if bid_percent is None or bid_percent <= 0:
+        return error_result("validation_error", "Specify a positive bid_percent, such as 3.5 for 3.5%.")
     try:
-        client.post(f"/my/listings/{listing_id}/bump")
+        info = client.get(f"/listings/{listing_id}/bump")
+        bid = bid_percent / 100
+        if not any(option.get("bid_percentage") == bid for option in info.get("bids", [])):
+            return error_result("validation_error", "The requested bid is unavailable for this listing.")
+        client.put("/bump/v2/bids", json_body={"products": [listing_id], "bid": bid})
     except ReverbMCPError as exc:
         logger.exception("bump_listing failed")
         return error_result("api_error", str(exc))

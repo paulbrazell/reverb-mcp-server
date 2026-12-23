@@ -356,9 +356,9 @@ def delete_listing_image(listing_id: int, image_id: int) -> str:
 
 
 @mcp.tool()
-def bump_listing(listing_id: int) -> str:
-    """Bump a listing to the top of search results."""
-    return json.dumps(listings.bump_listing(_get_client(), listing_id=listing_id))
+def bump_listing(listing_id: int, bid_percent: float) -> str:
+    """Place a paid bump bid. Require an explicit percentage, e.g. 3.5 for 3.5% of a sale."""
+    return json.dumps(listings.bump_listing(_get_client(), listing_id=listing_id, bid_percent=bid_percent))
 
 
 @mcp.tool()
