@@ -256,14 +256,30 @@ class TestBumpListing:
     """Tests for bump_listing tool."""
 
     def test_success(self, mock_client) -> None:
-        mock_client.post.return_value = {}
+        mock_client.get.return_value = {"bids": [{"bid_percentage": 0.035}]}
+        mock_client.put.return_value = {}
 
         from reverb_mcp.tools.listings import bump_listing
 
-        result = bump_listing(mock_client, listing_id=12345)
+        result = bump_listing(mock_client, listing_id=12345, bid_percent=3.5)
         assert result["success"] is True
         assert result["data"]["listing_id"] == 12345
         assert result["data"]["bumped"] is True
+        mock_client.put.assert_called_once_with("/bump/v2/bids", json_body={"products": [12345], "bid": 0.035})
+
+    def test_no_default_bid(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.tools.listings import bump_listing
+
+        assert not bump_listing(mock_client, listing_id=42)["success"]
+        mock_client.post.assert_not_called()
+        mock_client.put.assert_not_called()
+
+    def test_unavailable_bid(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.tools.listings import bump_listing
+
+        mock_client.get.return_value = {"bids": [{"bid_percentage": 0.035}]}
+        assert not bump_listing(mock_client, listing_id=42, bid_percent=5)["success"]
+        mock_client.put.assert_not_called()
 
     def test_missing_listing_id(self, mock_client: MagicMock) -> None:
         from reverb_mcp.tools.listings import bump_listing
@@ -276,8 +292,9 @@ class TestBumpListing:
         from reverb_mcp.exceptions import ReverbMCPError
         from reverb_mcp.tools.listings import bump_listing
 
-        mock_client.post.side_effect = ReverbMCPError("Error")
-        result = bump_listing(mock_client, listing_id=12345)
+        mock_client.get.return_value = {"bids": [{"bid_percentage": 0.035}]}
+        mock_client.put.side_effect = ReverbMCPError("Error")
+        result = bump_listing(mock_client, listing_id=12345, bid_percent=3.5)
         assert result["success"] is False
 
 

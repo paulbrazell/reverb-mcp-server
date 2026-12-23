@@ -13,7 +13,7 @@
 | `delete_draft` | DELETE | `/listings/{listing_id}` | `listing_id` | — |
 | `update_listing_images` | PUT | `/listings/{listing_id}` | `listing_id`, `photos` | `photo_upload_method` |
 | `delete_listing_image` | DELETE | `/listings/{listing_id}/images/{image_id}` | `listing_id`, `image_id` | — |
-| `bump_listing` | POST | `/my/listings/{listing_id}/bump` | `listing_id` | — |
+| `bump_listing` | PUT | `/bump/v2/bids` | `listing_id`, `bid_percent` (3.5 means 3.5%) | — |
 | `create_sale` | POST | `/my/listings/{listing_id}/sales` | `listing_id` | `percentage`, `sale_price` |
 | `send_direct_offer` | POST | from listing `_links` | `listing_id`, `price` | `shipping` |
 
