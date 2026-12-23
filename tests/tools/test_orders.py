@@ -146,3 +146,15 @@ class TestMarkPickedUp:
 
         result = mark_picked_up(mock_client, order_id="")
         assert result["success"] is False
+
+
+def test_order_totals(mock_client: MagicMock, order_response: dict[str, Any]) -> None:
+    from reverb_mcp.tools.orders import get_order, get_orders, get_orders_awaiting_shipment
+
+    mock_client.get.return_value = {"orders": [order_response], "total": 1}
+    for fetch in (get_orders, get_orders_awaiting_shipment):
+        data = fetch(mock_client)["data"]
+        assert data["total"] == 1
+        assert data["orders"][0]["total"] == order_response["total"]
+    mock_client.get.return_value = order_response
+    assert get_order(mock_client, order_id="42")["data"]["total"] == order_response["total"]

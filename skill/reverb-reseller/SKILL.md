@@ -28,11 +28,13 @@ You have access to the `reverb-mcp-server`, which provides tools for managing a 
 
 ## Pricing Workflow
 
+Use `sort=price_asc` or `sort=price_desc` for displayed price order within the returned search sample.
+
 When the user wants to price an item:
 
 1. Get the make, model, condition, and any notable features from the user.
-2. Call `search_sold_listings` with the make and model to get recent sold prices.
-3. Call `get_price_guide` for Reverb's estimated value range.
+2. Call `search_sold_listings` with the make and model. The server checks each listing's sold status. Treat its price as a listing price that may differ from the accepted offer. If verification fails, report the error and exclude those results from comparisons.
+3. Use `get_price_guide` to compare current asking prices. Never treat those as completed transactions.
 4. Call `search_listings` with state=live to see current competition.
 5. Compute the median of the last 10 sold prices. Count competing active listings.
 6. Recommend a list price: median + 5-10% (room for offers). Factor in ~7.7% total fees (5% selling fee + 2.7% payment processing). Adjust for discontinued/rare gear (upper quartile) or successor-exists (lower quartile).
@@ -50,7 +52,7 @@ When the user wants to list an item:
 4. Build an optimized title: `[Brand] [Model] [Variant] [Color/Finish] [Year]`. Keep it under 80 characters.
 5. Draft a structured description: What It Is / Condition Details / What's Included / Shipping Info.
 6. Call `create_listing` with all resolved fields. Set `offers_enabled=true` by default.
-7. **Always create as draft first.** Never publish without user confirmation.
+7. **Save the returned listing ID and check warnings. If the ID is missing, check drafts before retrying. Always create as draft first.** Never publish without user confirmation.
 8. Present the draft for review. On confirmation, call `publish_listing`.
 
 Read `references/listing_optimization.md` for title formulas, photo guidance, and category-specific tips.
@@ -61,7 +63,7 @@ When the user wants a status update or daily check-in:
 
 1. Call `get_orders_awaiting_shipment`. List each order with item name and buyer.
    - Flag any order past the 1-business-day shipping SLA.
-2. Call `get_negotiations`. List pending offers with item name, offer amount, and listing price.
+2. Call `get_negotiations`. Inspect listing groups and embedded negotiations. List pending offers with item name, offer amount, and listing price.
 3. Call `get_messages` with `unread_only=true`. List unread conversations.
    - Flag any message waiting more than 4 hours.
 4. Present as a prioritized action list with counts.
@@ -83,12 +85,14 @@ To send an outgoing offer to a buyer (proactive offer): call `send_direct_offer`
 
 ## Post-Sale Workflow
 
+Use each order’s `total` for its monetary value. The collection’s `total` counts orders.
+
 After an order is placed:
 
 1. **Shipping:** Call `ship_order` with carrier and tracking number. Set `send_notification=true` to email the buyer.
 2. **Communication:** Send a thank-you message via `reply_to_message`.
 3. **Feedback:** After delivery confirmation, call `leave_feedback` with a positive rating.
-4. **Bookkeeping:** Call `get_order_payments` and `get_payout_line_items` to log:
+4. **Bookkeeping** — Read payout rows from `line_items`. Call `get_order_payments` and `get_payout_line_items` to log:
    - Sale price
    - Selling fee (~5%)
    - Payment processing fee (~2.7%)
@@ -162,8 +166,8 @@ Use when you want to buy underpriced gear and resell at market. Two modes:
 
 Results come back in a single `deals` list. Each entry has a `no_comps` flag:
 
-- `no_comps: false` - compared against a price guide median. Has `market_price`, `discount_pct`, `est_profit_usd`. Sorted by profit.
-- `no_comps: true` - no price guide median available (thin market). Shows the cheapest active listing for that model. `market_price`, `discount_pct`, `est_profit_usd` are null. Sorted by price after the comped deals.
+- `no_comps: false` - compared against 5–10 distinct USD sold listing prices for the same make, model and condition, which may differ from accepted offers. Has `market_price`, `discount_pct`, `est_profit_usd`. Sorted by profit.
+- `no_comps: true` - fewer than five matching sold listings (thin market). Shows the cheapest active listing for that model. `market_price`, `discount_pct`, `est_profit_usd` are null. Sorted by price after the comped deals.
 
 Tips:
 
@@ -199,3 +203,5 @@ Encode these into every interaction:
 - Only Brand New, B-Stock, and Mint (with inventory) conditions support `inventory` > 1.
 - Use `photo_upload_method: "override_position"` when reordering images via PUT.
 - To purchase your own listings in sandbox for testing, you must use a separate sandbox account.
+
+- Send both `price_amount` and `price_currency` when updating a price.

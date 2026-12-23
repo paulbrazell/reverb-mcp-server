@@ -28,14 +28,19 @@ def get_negotiations(
         params["per_page"] = per_page
 
     try:
-        response = client.get("/my/negotiations", params=params)
+        response = client.get("/my/listings/negotiations", params=params)
     except ReverbMCPError as exc:
         logger.exception("get_negotiations failed")
         return error_result("api_error", str(exc))
 
+    listings = response.get("listings", [])
+    offers = response.get("negotiations")
+    if offers is None:
+        offers = [offer for row in listings for offer in (row.get("negotiations") or [])]
     return success_result(
         {
-            "negotiations": response.get("negotiations", []),
+            "listings": listings,
+            "negotiations": offers,
             "total": response.get("total", 0),
             "_links": response.get("_links", {}),
         }

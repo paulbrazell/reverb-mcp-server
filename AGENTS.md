@@ -262,7 +262,7 @@ Reverb returns `429` when throttled. No documented numeric limit — be conserva
 
 ### Pagination
 
-HAL-style. Responses include `_links.next.href` and `_links.prev.href` when more pages exist. Follow `_links.next` to paginate. If absent, you are on the last page.
+HAL-style. Responses include `_links.next.href` and `_links.prev.href` when more pages exist. Follow `_links.next` only within the configured API origin. Reject redirects. If absent, you are on the last page.
 
 ### Condition UUIDs
 
@@ -312,9 +312,9 @@ Single class wrapping `requests.Session`.
 
 - Constructor: set default headers (Authorization, Content-Type, Accept, Accept-Version). Store `base_url` from config.
 - Methods: `get`, `post`, `put`, `delete`. Each takes a path (relative to base_url), optional `params` dict, optional `json` body dict.
-- Every HTTP call goes through `rate_limiter.retry_with_backoff`.
+- Use five-second connect and thirty-second read timeouts. Every HTTP call goes through `rate_limiter.retry_with_backoff`.
 - On non-2xx response, pass through `errors.normalize_error`.
-- Return raw `dict[str, Any]` from `response.json()`.
+- Return an empty dict for successful writes without a body, otherwise return the JSON response.
 
 Do not add convenience methods for specific endpoints here. Those belong in `tools/`.
 
@@ -385,7 +385,7 @@ Every tool function lives in `tools/` and returns `ToolResult`. Each tool receiv
 | Tool | HTTP | Endpoint | Required Params | Optional Params |
 |---|---|---|---|---|
 | `create_listing` | POST | `/listings` | `make`, `model`, `condition_uuid`, `price_amount`, `price_currency` | `category_uuids`, `description`, `photos`, `shipping_profile_id`, `sku`, `year`, `finish`, `offers_enabled`, `has_inventory`, `inventory`, `videos`, `upc`, `upc_does_not_apply` |
-| `update_listing` | PUT | `/listings/{listing_id}` | `listing_id` | all create params |
+| `update_listing` | PUT | `/listings/{listing_id}` | `listing_id` | at least one field, with amount and currency together for price changes |
 | `publish_listing` | PUT | `/listings/{listing_id}` | `listing_id` | — (sends `{"publish": "true"}`) |
 | `end_listing` | PUT | `/my/listings/{listing_id}/state/end` | `listing_id`, `reason` (`not_sold` or `reverb_sale`) | — |
 | `get_listing` | GET | `/listings/{listing_id}` | `listing_id` | — |
@@ -393,9 +393,11 @@ Every tool function lives in `tools/` and returns `ToolResult`. Each tool receiv
 | `delete_draft` | DELETE | `/listings/{listing_id}` | `listing_id` | — |
 | `update_listing_images` | PUT | `/listings/{listing_id}` | `listing_id`, `photos` (list of URLs) | `photo_upload_method` (`override_position` to reorder) |
 | `delete_listing_image` | DELETE | `/listings/{listing_id}/images/{image_id}` | `listing_id`, `image_id` | — |
-| `bump_listing` | POST | `/my/listings/{listing_id}/bump` | `listing_id` | — |
-| `create_sale` | POST | `/my/listings/{listing_id}/sales` | `listing_id` | `percentage`, `sale_price` |
+| `bump_listing` | PUT | `/bump/v2/bids` | `listing_id`, `bid_percent` (3.5 means 3.5%) | — |
+| `create_sale` | POST | `/sales/{sale_id}/listings` | `listing_id`, existing `sale_id` | — |
 | `send_direct_offer` | POST | from `_links` | `listing_id`, `price` | `shipping` |
+
+Create and update responses can nest the returned object under `listing`. Retain its ID and report warnings.
 
 When building the create/update payload:
 
@@ -406,6 +408,8 @@ When building the create/update payload:
 - Pass `videos` as `[{"link": "..."}]`.
 
 ### tools/orders.py
+
+Preserve each order’s monetary total separately from the outer pagination count.
 
 | Tool | HTTP | Endpoint | Required Params | Optional Params |
 |---|---|---|---|---|
@@ -419,18 +423,20 @@ When building the create/update payload:
 
 | Tool | HTTP | Endpoint | Required Params | Optional Params |
 |---|---|---|---|---|
-| `get_negotiations` | GET | `/my/negotiations` | — | `page`, `per_page` |
+| `get_negotiations` | GET | `/my/listings/negotiations` | — | `page`, `per_page` |
 | `respond_to_offer` | POST/PUT | from negotiation `_links` | `negotiation_id`, `action` (`accept`/`reject`/`counter`) | `counter_price` (required if action is `counter`) |
 
 ### tools/pricing.py
+
+Translate price_asc and price_desc to price|asc and price|desc, then sort the returned sample by displayed amount.
 
 | Tool | HTTP | Endpoint | Required Params | Optional Params |
 |---|---|---|---|---|
 | `search_listings` | GET | `/listings` | `query` | `category_uuid`, `condition`, `price_min`, `price_max`, `make`, `model`, `year`, `sort` (price_asc/price_desc/date), `state` (live/sold), `page`, `per_page` |
 | `search_sold_listings` | GET | `/listings` | `query` | same as above, `state` forced to `sold` |
-| `get_price_guide` | GET | `/comparison_shopping` | `query` | — |
+| `get_price_guide` | GET | `/comparison_shopping` | `query` | Asking prices only |
 
-`search_sold_listings` is a convenience wrapper around `search_listings` that forces `state=sold`. Implement it by calling `search_listings` internally.
+`search_sold_listings` calls `search_listings(state="sold")`. Translate that tool argument to `show_only_sold=true` on GET /listings. Reverb ignores the HTTP parameter `state=sold`. Reject sold searches containing any result without `state.slug == "sold"`, including on later pages.
 
 ### tools/shop.py
 
@@ -448,6 +454,8 @@ When building the create/update payload:
 | `leave_feedback` | POST | `/orders/{order_id}/feedback/buyer` | `order_id`, `rating` (1-5), `message` | — |
 
 ### tools/payments.py
+
+Map Reverb’s payout_line_items to the tool’s line_items field.
 
 | Tool | HTTP | Endpoint | Required Params | Optional Params |
 |---|---|---|---|---|
@@ -502,6 +510,8 @@ Arguments: `make` (required), `model` (required).
 Body: instruct the model to search active and sold listings, compute price distribution, count active competitors, note average days-on-market, and produce a positioning recommendation.
 
 ### `find_arbitrage_deals`
+
+Use 5–10 distinct USD sold listing prices matching make, model and condition as a proxy, with comp_count and price_basis.
 
 Arguments: `query` (string, optional), `category_uuid` (string, optional), `max_price` (string, optional), `condition` (string, optional), `min_discount_pct` (string, optional, default "15").
 Body: instruct the model to call `find_deals` with the provided filters, then present results ranked by estimated profit. At least one of `query` or `category_uuid` is required.
@@ -584,7 +594,7 @@ Test cache:
 
 ### Integration Tests
 
-Mark all with `@pytest.mark.integration`. These hit `sandbox.reverb.com`.
+Mark all with `@pytest.mark.integration`. These require both REVERB_ENV=sandbox and the sandbox API URL. Check the environment and URL again for every integration client. Unit tests must restore configuration and never reload shared settings in place.
 
 - `test_listings.py` — create draft, update it, fetch it, end it, delete it. Full lifecycle.
 - `test_orders.py` — fetch orders (read-only, cannot create orders via API).

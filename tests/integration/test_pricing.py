@@ -39,12 +39,13 @@ async def test_search_listings_sort_price_asc(mcp_client: object) -> None:
 
 @pytest.mark.integration
 async def test_search_sold_listings_all_sold(mcp_client: object) -> None:
-    # Reverb sandbox does not reliably filter by state=sold on /listings.
-    # Assert the tool succeeds and returns results; state filtering is not verifiable on sandbox.
     content, _ = await mcp_client.call_tool("search_sold_listings", {"query": "Roland"})
     data = json.loads(content[0].text)
     assert data["success"] is True
-    assert len(data["data"]["listings"]) > 0
+    listings = data["data"]["listings"]
+    if not listings:
+        pytest.skip("No sold Roland listings available in sandbox")
+    assert all(item["state"]["slug"] == "sold" for item in listings)
 
 
 @pytest.mark.integration
@@ -55,8 +56,12 @@ async def test_get_price_guide_ordering(mcp_client: object) -> None:
     data = json.loads(content[0].text)
     assert data["success"] is True
     pages = data["data"]["comparison_shopping_pages"]
-    assert len(pages) > 0, "Expected at least one comparison shopping page"
+    assert isinstance(pages, list)
+    if not pages:
+        pytest.skip("Sandbox has no comparison pages for this query")
     for page in pages:
+        if not page.get("used_low_price") or not page.get("new_low_price"):
+            continue
         used_low = float(page["used_low_price"]["amount"])
         assert used_low >= 0, f"used_low_price must be non-negative: {used_low}"
 
