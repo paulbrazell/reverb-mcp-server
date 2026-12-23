@@ -10,6 +10,22 @@ if TYPE_CHECKING:
     from unittest.mock import MagicMock
 
 
+@pytest.mark.parametrize("operation", ["create", "update"])
+def test_write_envelope(mock_client: MagicMock, listing_response: dict[str, Any], operation: str) -> None:
+    from reverb_mcp.tools.listings import create_listing, update_listing
+
+    envelope = {"listing": listing_response, "warnings": ["review"], "errors": []}
+    mock_client.post.return_value = mock_client.put.return_value = envelope
+    if operation == "create":
+        result = create_listing(
+            mock_client, make="Test", model="Smoke", condition_uuid="abc", price_amount="100", price_currency="USD"
+        )
+    else:
+        result = update_listing(mock_client, listing_id=12345, model="Smoke")
+    assert result["data"]["id"] == listing_response["id"]
+    assert result["data"]["warnings"] == ["review"]
+
+
 class TestCreateListing:
     """Tests for create_listing tool."""
 
