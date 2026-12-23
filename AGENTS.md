@@ -385,7 +385,7 @@ Every tool function lives in `tools/` and returns `ToolResult`. Each tool receiv
 | Tool | HTTP | Endpoint | Required Params | Optional Params |
 |---|---|---|---|---|
 | `create_listing` | POST | `/listings` | `make`, `model`, `condition_uuid`, `price_amount`, `price_currency` | `category_uuids`, `description`, `photos`, `shipping_profile_id`, `sku`, `year`, `finish`, `offers_enabled`, `has_inventory`, `inventory`, `videos`, `upc`, `upc_does_not_apply` |
-| `update_listing` | PUT | `/listings/{listing_id}` | `listing_id` | all create params |
+| `update_listing` | PUT | `/listings/{listing_id}` | `listing_id` | at least one field, with amount and currency together for price changes |
 | `publish_listing` | PUT | `/listings/{listing_id}` | `listing_id` | — (sends `{"publish": "true"}`) |
 | `end_listing` | PUT | `/my/listings/{listing_id}/state/end` | `listing_id`, `reason` (`not_sold` or `reverb_sale`) | — |
 | `get_listing` | GET | `/listings/{listing_id}` | `listing_id` | — |

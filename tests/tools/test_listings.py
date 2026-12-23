@@ -82,6 +82,24 @@ class TestCreateListing:
         assert payload["categories"] == [{"uuid": "cat-uuid-1"}]
 
 
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {},
+        {"price_amount": "120"},
+        {"price_currency": "USD"},
+        {"price_amount": "", "price_currency": "USD", "model": "New"},
+    ],
+)
+def test_incomplete_update(mock_client: MagicMock, fields: dict[str, str]) -> None:
+    from reverb_mcp.tools.listings import update_listing
+
+    mock_client.put.return_value = {"id": 42}
+    result = update_listing(mock_client, listing_id=42, **fields)
+    assert result["error"]["code"] == "validation_error"
+    mock_client.put.assert_not_called()
+
+
 class TestUpdateListing:
     """Tests for update_listing tool."""
 

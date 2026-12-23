@@ -258,7 +258,7 @@ def update_listing(  # noqa: PLR0913
     upc: str | None = None,
     upc_does_not_apply: bool | None = None,
 ) -> str:
-    """Update an existing Reverb listing."""
+    """Update at least one field. Price changes require price_amount and price_currency together."""
     return json.dumps(
         listings.update_listing(
             _get_client(),
