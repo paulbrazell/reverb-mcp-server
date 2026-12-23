@@ -83,6 +83,8 @@ To send an outgoing offer to a buyer (proactive offer): call `send_direct_offer`
 
 ## Post-Sale Workflow
 
+Use each order’s `total` for its monetary value. The collection’s `total` counts orders.
+
 After an order is placed:
 
 1. **Shipping:** Call `ship_order` with carrier and tracking number. Set `send_notification=true` to email the buyer.

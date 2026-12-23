@@ -407,6 +407,8 @@ When building the create/update payload:
 
 ### tools/orders.py
 
+Preserve each order’s monetary total separately from the outer pagination count.
+
 | Tool | HTTP | Endpoint | Required Params | Optional Params |
 |---|---|---|---|---|
 | `get_orders` | GET | `/my/orders/selling/all` | — | `updated_start_date`, `updated_end_date` (ISO8601), `page`, `per_page` |
