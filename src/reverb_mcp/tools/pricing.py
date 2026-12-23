@@ -183,6 +183,11 @@ _MIN_COMPS = 5
 _MAX_COMPS = 10
 
 
+def _condition_slug(row: dict[str, Any]) -> str:
+    info = row.get("condition") or {}
+    return str(info.get("slug") or info.get("display_name") or "").strip().casefold().replace(" ", "-")
+
+
 def _sold_prices(client: ReverbClient, *, make: str, model: str, condition: str | None) -> list[float] | None:
     """Return distinct matching USD listing prices, or None when the search failed."""
     result = search_sold_listings(client, query=f"{make} {model}", condition=condition, sort="date")
@@ -192,6 +197,8 @@ def _sold_prices(client: ReverbClient, *, make: str, model: str, condition: str 
     for row in result["data"]["listings"]:
         try:
             if row["make"].strip().casefold() != make.casefold() or row["model"].strip().casefold() != model.casefold():
+                continue
+            if not condition or _condition_slug(row) != condition:
                 continue
             if row["price"]["currency"] != "USD" or row["state"]["slug"] != "sold":
                 continue
@@ -251,8 +258,8 @@ def find_deals(  # noqa: PLR0912 PLR0913 -- composite tool with multiple groupin
 
     active_listings: list[dict[str, Any]] = active_result["data"]["listings"]
 
-    # Share one sold search per make and model.
-    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    # Share a sold search only within the same condition.
+    groups: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
     for listing in active_listings:
         if (listing.get("price") or {}).get("currency") != "USD" or (listing.get("state") or {}).get("slug") != "live":
             continue
@@ -260,14 +267,14 @@ def find_deals(  # noqa: PLR0912 PLR0913 -- composite tool with multiple groupin
         model = (listing.get("model") or "").strip()
         if not make or not model:
             continue
-        groups.setdefault((make, model), []).append(listing)
+        groups.setdefault((make, model, _condition_slug(listing)), []).append(listing)
 
     comped_deals: list[dict[str, Any]] = []
     no_comps_deals: list[dict[str, Any]] = []
     thin_market_count = 0
 
-    for (make, model), group in groups.items():
-        prices = _sold_prices(client, make=make, model=model, condition=condition)
+    for (make, model, grade), group in groups.items():
+        prices = _sold_prices(client, make=make, model=model, condition=grade) if grade else []
         if prices is None:
             logger.warning("Sold search failed for %s %s", make, model)
             continue

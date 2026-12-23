@@ -163,7 +163,7 @@ def find_deals(  # noqa: PLR0913
     min_discount_pct: int = 15,
     min_profit_usd: float = 20.0,
 ) -> str:
-    """Compare active USD listings against 5 to 10 matching sold listing prices.
+    """Compare active USD listings against 5 to 10 sold listing prices for the same make, model and condition.
 
     Listed amounts can differ from accepted offers. Estimated profit excludes shipping.
     Fewer than five distinct matches yield a no_comps entry without a profit estimate.
