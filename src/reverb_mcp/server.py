@@ -163,11 +163,10 @@ def find_deals(  # noqa: PLR0913
     min_discount_pct: int = 15,
     min_profit_usd: float = 20.0,
 ) -> str:
-    """Find underpriced listings by comparing active prices to Reverb's price guide.
+    """Compare active USD listings against 5 to 10 matching sold listing prices.
 
-    Scans active listings in a category or keyword search, fetches the Reverb price
-    guide (backed by real sold-price data) per unique make+model, and returns items
-    priced below market median, ranked by estimated profit after fees.
+    Listed amounts can differ from accepted offers. Estimated profit excludes shipping.
+    Fewer than five distinct matches yield a no_comps entry without a profit estimate.
 
     At least one of query or category_uuid is required.
     """

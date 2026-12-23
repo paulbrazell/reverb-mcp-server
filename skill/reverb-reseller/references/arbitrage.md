@@ -19,7 +19,7 @@ Note: apply to mixed-condition medians to estimate value at a specific condition
 
 ## Handling Thin Markets
 
-`find_deals` automatically falls back when no price guide median is available for a make+model. Instead of skipping those listings, it returns the cheapest active listing for that model with `no_comps: true` and null market fields.
+`find_deals` automatically falls back when fewer than five distinct USD sold listings match for a make+model. Instead of skipping those listings, it returns the cheapest active listing for that model with `no_comps: true` and null market fields.
 
 When you see `no_comps: true` entries:
 

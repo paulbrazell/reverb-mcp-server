@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import logging
+from math import isfinite
+from statistics import median
 from typing import TYPE_CHECKING, Any
 
 from reverb_mcp import config
@@ -177,6 +179,33 @@ def _cheapest_in_group(
     }
 
 
+_MIN_COMPS = 5
+_MAX_COMPS = 10
+
+
+def _sold_prices(client: ReverbClient, *, make: str, model: str, condition: str | None) -> list[float] | None:
+    """Return distinct matching USD listing prices, or None when the search failed."""
+    result = search_sold_listings(client, query=f"{make} {model}", condition=condition, sort="date")
+    if not result["success"]:
+        return None
+    prices: dict[int, float] = {}
+    for row in result["data"]["listings"]:
+        try:
+            if row["make"].strip().casefold() != make.casefold() or row["model"].strip().casefold() != model.casefold():
+                continue
+            if row["price"]["currency"] != "USD" or row["state"]["slug"] != "sold":
+                continue
+            amount = float(row["price"]["amount"])
+            listing_id = int(row["id"])
+        except (KeyError, ValueError, TypeError, AttributeError):
+            continue
+        if amount > 0 and isfinite(amount):
+            prices.setdefault(listing_id, amount)
+        if len(prices) >= _MAX_COMPS:
+            break
+    return list(prices.values())
+
+
 def find_deals(  # noqa: PLR0912 PLR0913 -- composite tool with multiple grouping, fallback, and filtering branches
     client: ReverbClient,
     *,
@@ -187,11 +216,10 @@ def find_deals(  # noqa: PLR0912 PLR0913 -- composite tool with multiple groupin
     min_discount_pct: int = 15,
     min_profit_usd: float = 20.0,
 ) -> ToolResult:
-    """Find underpriced listings by comparing active prices to Reverb's price guide.
+    """Compare active USD listings against 5 to 10 matching sold listing prices.
 
-    Scans active listings in a category or keyword search, fetches the Reverb price
-    guide (backed by real sold-price data) per unique make+model, and returns items
-    priced below the market median, ranked by estimated profit after fees.
+    Listed amounts can differ from accepted offers. Estimated profit excludes shipping.
+    Fewer than five distinct matches yield a no_comps entry without a profit estimate.
 
     Args:
         client: Reverb API client.
@@ -223,11 +251,13 @@ def find_deals(  # noqa: PLR0912 PLR0913 -- composite tool with multiple groupin
 
     active_listings: list[dict[str, Any]] = active_result["data"]["listings"]
 
-    # Group by (make, model) to batch price guide fetches
+    # Share one sold search per make and model.
     groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for listing in active_listings:
-        make = listing.get("make", "").strip()
-        model = listing.get("model", "").strip()
+        if (listing.get("price") or {}).get("currency") != "USD" or (listing.get("state") or {}).get("slug") != "live":
+            continue
+        make = (listing.get("make") or "").strip()
+        model = (listing.get("model") or "").strip()
         if not make or not model:
             continue
         groups.setdefault((make, model), []).append(listing)
@@ -237,29 +267,17 @@ def find_deals(  # noqa: PLR0912 PLR0913 -- composite tool with multiple groupin
     thin_market_count = 0
 
     for (make, model), group in groups.items():
-        guide_result = get_price_guide(client, query=f"{make} {model}")
-        if not guide_result["success"]:
-            logger.warning("Price guide failed for %s %s: %s", make, model, guide_result.get("error"))
+        prices = _sold_prices(client, make=make, model=model, condition=condition)
+        if prices is None:
+            logger.warning("Sold search failed for %s %s", make, model)
             continue
-
-        estimated = guide_result["data"].get("estimated_value") or {}
-        price_med_raw = estimated.get("price_med", {}).get("amount") if estimated else None
-        if not price_med_raw:
-            thin_market_count += len(group)
-            logger.debug("No price guide data for %s %s — falling back to cheapest listing", make, model)
-            entry = _cheapest_in_group(group, make, model)
-            if entry is not None:
-                no_comps_deals.append(entry)
-            continue
-
-        market_price = float(price_med_raw)
-        if market_price <= 0:
+        if len(prices) < _MIN_COMPS:
             thin_market_count += len(group)
             entry = _cheapest_in_group(group, make, model)
             if entry is not None:
                 no_comps_deals.append(entry)
             continue
-
+        market_price = median(prices)
         competition_count = len(group)
 
         for listing in group:
@@ -288,6 +306,8 @@ def find_deals(  # noqa: PLR0912 PLR0913 -- composite tool with multiple groupin
                         "est_profit_usd": round(est_profit, 2),
                         "competition_count": competition_count,
                         "no_comps": False,
+                        "price_basis": "sold_listing_prices",
+                        "comp_count": len(prices),
                     }
                 )
 
