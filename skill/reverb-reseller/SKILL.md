@@ -31,7 +31,7 @@ You have access to the `reverb-mcp-server`, which provides tools for managing a 
 When the user wants to price an item:
 
 1. Get the make, model, condition, and any notable features from the user.
-2. Call `search_sold_listings` with the make and model to get recent sold prices.
+2. Call `search_sold_listings` with the make and model. The server checks each listing's sold status. Treat its price as a listing price that may differ from the accepted offer. If verification fails, report the error and exclude those results from comparisons.
 3. Call `get_price_guide` for Reverb's estimated value range.
 4. Call `search_listings` with state=live to see current competition.
 5. Compute the median of the last 10 sold prices. Count competing active listings.

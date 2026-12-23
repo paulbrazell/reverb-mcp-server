@@ -110,7 +110,23 @@ class TestSearchSoldListings:
         assert result["success"] is True
         call_args = mock_client.get.call_args
         params = call_args[1].get("params", {})
-        assert params.get("state") == "sold"
+        assert params["show_only_sold"] == "true"
+        assert "state" not in params
+        assert result["data"]["total"] == 3
+
+    @pytest.mark.parametrize("state", [{"slug": "live"}, None, {}])
+    def test_rejects_unverified_second_page(
+        self, mock_client: MagicMock, sold_listings_response: dict[str, Any], state: dict[str, str] | None
+    ) -> None:
+        from reverb_mcp.tools.pricing import search_listings
+
+        sold_listings_response["_links"] = {"next": {"href": "/listings?page=2&show_only_sold=true"}}
+        mock_client.get.side_effect = [sold_listings_response, {"listings": [{"state": state}]}]
+        result = search_listings(mock_client, query="Roland", state="sold")
+
+        assert result["success"] is False
+        assert result["error"]["code"] == "api_error"
+        assert not result["data"]
 
     def test_missing_query(self, mock_client: MagicMock) -> None:
         from reverb_mcp.tools.pricing import search_sold_listings
