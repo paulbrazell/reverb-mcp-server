@@ -199,3 +199,5 @@ Encode these into every interaction:
 - Only Brand New, B-Stock, and Mint (with inventory) conditions support `inventory` > 1.
 - Use `photo_upload_method: "override_position"` when reordering images via PUT.
 - To purchase your own listings in sandbox for testing, you must use a separate sandbox account.
+
+- Send both `price_amount` and `price_currency` when updating a price.

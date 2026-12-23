@@ -116,7 +116,14 @@ def update_listing(
     if not listing_id:
         return error_result("validation_error", "listing_id is required.")
 
+    amount, currency = kwargs.get("price_amount"), kwargs.get("price_currency")
+    if (amount is not None or currency is not None) and not (
+        amount and amount.strip() and currency and currency.strip()
+    ):
+        return error_result("validation_error", "Supply price_amount and price_currency together.")
     payload = _build_listing_payload(**kwargs)
+    if not payload:
+        return error_result("validation_error", "Provide at least one field to update.")
     try:
         response = client.put(f"/listings/{listing_id}", json_body=payload)
     except ReverbMCPError as exc:
