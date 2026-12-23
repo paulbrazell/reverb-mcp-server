@@ -61,7 +61,7 @@ When the user wants a status update or daily check-in:
 
 1. Call `get_orders_awaiting_shipment`. List each order with item name and buyer.
    - Flag any order past the 1-business-day shipping SLA.
-2. Call `get_negotiations`. List pending offers with item name, offer amount, and listing price.
+2. Call `get_negotiations`. Inspect listing groups and embedded negotiations. List pending offers with item name, offer amount, and listing price.
 3. Call `get_messages` with `unread_only=true`. List unread conversations.
    - Flag any message waiting more than 4 hours.
 4. Present as a prioritized action list with counts.

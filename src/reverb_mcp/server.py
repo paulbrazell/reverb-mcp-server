@@ -468,7 +468,7 @@ def get_negotiations(
     page: int | None = None,
     per_page: int | None = None,
 ) -> str:
-    """Fetch all pending negotiations/offers."""
+    """Fetch seller listing groups and embedded negotiations. Pagination totals refer to listing groups."""
     return json.dumps(negotiations.get_negotiations(_get_client(), page=page, per_page=per_page))
 
 

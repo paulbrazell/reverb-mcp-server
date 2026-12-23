@@ -419,7 +419,7 @@ When building the create/update payload:
 
 | Tool | HTTP | Endpoint | Required Params | Optional Params |
 |---|---|---|---|---|
-| `get_negotiations` | GET | `/my/negotiations` | — | `page`, `per_page` |
+| `get_negotiations` | GET | `/my/listings/negotiations` | — | `page`, `per_page` |
 | `respond_to_offer` | POST/PUT | from negotiation `_links` | `negotiation_id`, `action` (`accept`/`reject`/`counter`) | `counter_price` (required if action is `counter`) |
 
 ### tools/pricing.py

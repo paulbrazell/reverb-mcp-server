@@ -51,7 +51,7 @@ Response also includes `total_deals` (comped entries only), `total_scanned`, and
 
 | Tool | Method | Endpoint | Required Params | Optional Params |
 |---|---|---|---|---|
-| `get_negotiations` | GET | `/my/negotiations` | — | `page`, `per_page` |
+| `get_negotiations` | GET | `/my/listings/negotiations` | — | `page`, `per_page` |
 | `respond_to_offer` | POST | `/my/negotiations/{id}/{action}` | `negotiation_id`, `action` | `counter_price` |
 
 ## Shop
