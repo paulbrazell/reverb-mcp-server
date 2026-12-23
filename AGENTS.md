@@ -428,7 +428,7 @@ When building the create/update payload:
 |---|---|---|---|---|
 | `search_listings` | GET | `/listings` | `query` | `category_uuid`, `condition`, `price_min`, `price_max`, `make`, `model`, `year`, `sort` (price_asc/price_desc/date), `state` (live/sold), `page`, `per_page` |
 | `search_sold_listings` | GET | `/listings` | `query` | same as above, `state` forced to `sold` |
-| `get_price_guide` | GET | `/comparison_shopping` | `query` | — |
+| `get_price_guide` | GET | `/comparison_shopping` | `query` | Asking prices only |
 
 `search_sold_listings` is a convenience wrapper around `search_listings` that forces `state=sold`. Implement it by calling `search_listings` internally.
 

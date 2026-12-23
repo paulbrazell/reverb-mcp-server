@@ -120,7 +120,7 @@ def get_price_guide(client: ReverbClient, *, query: str) -> ToolResult:
         logger.exception("get_price_guide failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result({**response, "price_basis": "asking_prices"})
 
 
 def _cheapest_in_group(

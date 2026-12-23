@@ -139,7 +139,9 @@ class TestGetPriceGuide:
         result = get_price_guide(mock_client, query="Roland Juno-106")
 
         assert result["success"] is True
-        assert "estimated_value" in result["data"]
+        assert result["data"]["price_basis"] == "asking_prices"
+        assert result["data"]["comparison_shopping_pages"] == price_guide_response["comparison_shopping_pages"]
+        assert "estimated_value" not in result["data"]
 
     def test_missing_query(self, mock_client: MagicMock) -> None:
         from reverb_mcp.tools.pricing import get_price_guide

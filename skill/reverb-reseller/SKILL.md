@@ -32,7 +32,7 @@ When the user wants to price an item:
 
 1. Get the make, model, condition, and any notable features from the user.
 2. Call `search_sold_listings` with the make and model to get recent sold prices.
-3. Call `get_price_guide` for Reverb's estimated value range.
+3. Use `get_price_guide` to compare current asking prices. Never treat those as completed transactions.
 4. Call `search_listings` with state=live to see current competition.
 5. Compute the median of the last 10 sold prices. Count competing active listings.
 6. Recommend a list price: median + 5-10% (room for offers). Factor in ~7.7% total fees (5% selling fee + 2.7% payment processing). Adjust for discontinued/rare gear (upper quartile) or successor-exists (lower quartile).
