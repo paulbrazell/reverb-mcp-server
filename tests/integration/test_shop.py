@@ -39,8 +39,7 @@ async def test_get_messages_unread_only(mcp_client: object) -> None:
     assert data["success"] is True
     conversations = data["data"]["conversations"]
     for conv in conversations:
-        # Reverb conversations use is_read; all returned conversations must be unread
-        assert conv["is_read"] is False, f"Read conversation returned with unread_only=True: {conv}"
+        assert conv["read"] is False, "Read conversation returned with unread_only=True"
 
 
 @pytest.mark.integration
