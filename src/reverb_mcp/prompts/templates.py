@@ -134,7 +134,7 @@ def _price_my_item_body(args: dict[str, str]) -> str:
 
 Follow these steps:
 1. Call `search_sold_listings` with query "{make} {model}" to get recent sold prices.
-2. Call `get_price_guide` with query "{make} {model}" for the estimated value range.
+2. Call `get_price_guide` with query "{make} {model}" for current asking prices only.
 3. Call `search_listings` with query "{make} {model}" and state="live" to count current competition.
 4. Compute the median of the last 10 sold prices. Count how many competing listings exist.
 5. Recommend a list price 5-10% above the median sold price to leave room for offers.
@@ -243,7 +243,7 @@ Notes:
 Fetch steps:
 1. Call `search_listings` with query="{query}", state="live"{filter_str}.
 2. Call `search_sold_listings` with query="{query}"{sold_cond}.
-3. Call `get_price_guide` with query="{query}" for the estimated value range.
+3. Call `get_price_guide` with query="{query}" for current asking prices only.
 4. Compute median of the last 10 sold prices. If fewer than 5 sold comps exist, warn that the market is thin and proceed with caution.
 
 {shared_steps}

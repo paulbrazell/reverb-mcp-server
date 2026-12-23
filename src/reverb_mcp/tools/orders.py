@@ -24,6 +24,7 @@ _ORDER_FIELDS = {
     "amount_tax",
     "amount_shipping",
     "amount_total",
+    "total",
     "buyer_name",
     "shipping",
     "listing",

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import logging
+from math import isfinite
+from statistics import median
 from typing import TYPE_CHECKING, Any
 
 from reverb_mcp import config
@@ -16,6 +18,15 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _DEFAULT_PER_PAGE = 50
+_PRICE_SORTS = {"price_asc": "price|asc", "price_desc": "price|desc"}
+
+
+def _display_price(item: dict[str, Any]) -> float:
+    try:
+        return float(item["price"]["amount"])
+    except (TypeError, ValueError, KeyError):
+        return float("inf")
+
 
 _LISTING_FIELDS: frozenset[str] = frozenset(
     {
@@ -69,9 +80,13 @@ def search_listings(  # noqa: PLR0913
         "make": make,
         "model": model,
         "year": year,
-        "sort": sort,
-        "state": state,
+        "sort": _PRICE_SORTS.get(sort, sort) if sort else sort,
     }
+    if state == "sold":
+        # Reverb accepts state=sold but returns active listings for that parameter.
+        params["show_only_sold"] = "true"
+    elif state is not None:
+        params["state"] = state
     params.update({k: v for k, v in optional.items() if v is not None})
 
     try:
@@ -86,6 +101,15 @@ def search_listings(  # noqa: PLR0913
         logger.exception("search_listings failed")
         return error_result("api_error", str(exc))
 
+    if state == "sold":
+        for item in items:
+            status = item.get("state")
+            if not isinstance(status, dict) or status.get("slug") != "sold":
+                return error_result("api_error", "Reverb returned listings without a verified sold state.")
+
+    # The API can order converted prices slightly differently from the displayed amount.
+    if sort in _PRICE_SORTS:
+        items.sort(key=_display_price, reverse=sort == "price_desc")
     return success_result(
         {
             "listings": [slim_listing(listing, _LISTING_FIELDS) for listing in items],
@@ -120,7 +144,7 @@ def get_price_guide(client: ReverbClient, *, query: str) -> ToolResult:
         logger.exception("get_price_guide failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result({**response, "price_basis": "asking_prices"})
 
 
 def _cheapest_in_group(
@@ -155,6 +179,40 @@ def _cheapest_in_group(
     }
 
 
+_MIN_COMPS = 5
+_MAX_COMPS = 10
+
+
+def _condition_slug(row: dict[str, Any]) -> str:
+    info = row.get("condition") or {}
+    return str(info.get("slug") or info.get("display_name") or "").strip().casefold().replace(" ", "-")
+
+
+def _sold_prices(client: ReverbClient, *, make: str, model: str, condition: str | None) -> list[float] | None:
+    """Return distinct matching USD listing prices, or None when the search failed."""
+    result = search_sold_listings(client, query=f"{make} {model}", condition=condition, sort="date")
+    if not result["success"]:
+        return None
+    prices: dict[int, float] = {}
+    for row in result["data"]["listings"]:
+        try:
+            if row["make"].strip().casefold() != make.casefold() or row["model"].strip().casefold() != model.casefold():
+                continue
+            if not condition or _condition_slug(row) != condition:
+                continue
+            if row["price"]["currency"] != "USD" or row["state"]["slug"] != "sold":
+                continue
+            amount = float(row["price"]["amount"])
+            listing_id = int(row["id"])
+        except (KeyError, ValueError, TypeError, AttributeError):
+            continue
+        if amount > 0 and isfinite(amount):
+            prices.setdefault(listing_id, amount)
+        if len(prices) >= _MAX_COMPS:
+            break
+    return list(prices.values())
+
+
 def find_deals(  # noqa: PLR0912 PLR0913 -- composite tool with multiple grouping, fallback, and filtering branches
     client: ReverbClient,
     *,
@@ -165,11 +223,10 @@ def find_deals(  # noqa: PLR0912 PLR0913 -- composite tool with multiple groupin
     min_discount_pct: int = 15,
     min_profit_usd: float = 20.0,
 ) -> ToolResult:
-    """Find underpriced listings by comparing active prices to Reverb's price guide.
+    """Compare active USD listings against 5 to 10 matching sold listing prices.
 
-    Scans active listings in a category or keyword search, fetches the Reverb price
-    guide (backed by real sold-price data) per unique make+model, and returns items
-    priced below the market median, ranked by estimated profit after fees.
+    Listed amounts can differ from accepted offers. Estimated profit excludes shipping.
+    Fewer than five distinct matches yield a no_comps entry without a profit estimate.
 
     Args:
         client: Reverb API client.
@@ -201,43 +258,33 @@ def find_deals(  # noqa: PLR0912 PLR0913 -- composite tool with multiple groupin
 
     active_listings: list[dict[str, Any]] = active_result["data"]["listings"]
 
-    # Group by (make, model) to batch price guide fetches
-    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    # Share a sold search only within the same condition.
+    groups: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
     for listing in active_listings:
-        make = listing.get("make", "").strip()
-        model = listing.get("model", "").strip()
+        if (listing.get("price") or {}).get("currency") != "USD" or (listing.get("state") or {}).get("slug") != "live":
+            continue
+        make = (listing.get("make") or "").strip()
+        model = (listing.get("model") or "").strip()
         if not make or not model:
             continue
-        groups.setdefault((make, model), []).append(listing)
+        groups.setdefault((make, model, _condition_slug(listing)), []).append(listing)
 
     comped_deals: list[dict[str, Any]] = []
     no_comps_deals: list[dict[str, Any]] = []
     thin_market_count = 0
 
-    for (make, model), group in groups.items():
-        guide_result = get_price_guide(client, query=f"{make} {model}")
-        if not guide_result["success"]:
-            logger.warning("Price guide failed for %s %s: %s", make, model, guide_result.get("error"))
+    for (make, model, grade), group in groups.items():
+        prices = _sold_prices(client, make=make, model=model, condition=grade) if grade else []
+        if prices is None:
+            logger.warning("Sold search failed for %s %s", make, model)
             continue
-
-        estimated = guide_result["data"].get("estimated_value") or {}
-        price_med_raw = estimated.get("price_med", {}).get("amount") if estimated else None
-        if not price_med_raw:
-            thin_market_count += len(group)
-            logger.debug("No price guide data for %s %s — falling back to cheapest listing", make, model)
-            entry = _cheapest_in_group(group, make, model)
-            if entry is not None:
-                no_comps_deals.append(entry)
-            continue
-
-        market_price = float(price_med_raw)
-        if market_price <= 0:
+        if len(prices) < _MIN_COMPS:
             thin_market_count += len(group)
             entry = _cheapest_in_group(group, make, model)
             if entry is not None:
                 no_comps_deals.append(entry)
             continue
-
+        market_price = median(prices)
         competition_count = len(group)
 
         for listing in group:
@@ -266,6 +313,8 @@ def find_deals(  # noqa: PLR0912 PLR0913 -- composite tool with multiple groupin
                         "est_profit_usd": round(est_profit, 2),
                         "competition_count": competition_count,
                         "no_comps": False,
+                        "price_basis": "sold_listing_prices",
+                        "comp_count": len(prices),
                     }
                 )
 

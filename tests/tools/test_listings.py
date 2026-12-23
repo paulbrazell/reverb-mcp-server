@@ -98,6 +98,24 @@ class TestCreateListing:
         assert payload["categories"] == [{"uuid": "cat-uuid-1"}]
 
 
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {},
+        {"price_amount": "120"},
+        {"price_currency": "USD"},
+        {"price_amount": "", "price_currency": "USD", "model": "New"},
+    ],
+)
+def test_incomplete_update(mock_client: MagicMock, fields: dict[str, str]) -> None:
+    from reverb_mcp.tools.listings import update_listing
+
+    mock_client.put.return_value = {"id": 42}
+    result = update_listing(mock_client, listing_id=42, **fields)
+    assert result["error"]["code"] == "validation_error"
+    mock_client.put.assert_not_called()
+
+
 class TestUpdateListing:
     """Tests for update_listing tool."""
 
@@ -272,14 +290,30 @@ class TestBumpListing:
     """Tests for bump_listing tool."""
 
     def test_success(self, mock_client) -> None:
-        mock_client.post.return_value = {}
+        mock_client.get.return_value = {"bids": [{"bid_percentage": 0.035}]}
+        mock_client.put.return_value = {}
 
         from reverb_mcp.tools.listings import bump_listing
 
-        result = bump_listing(mock_client, listing_id=12345)
+        result = bump_listing(mock_client, listing_id=12345, bid_percent=3.5)
         assert result["success"] is True
         assert result["data"]["listing_id"] == 12345
         assert result["data"]["bumped"] is True
+        mock_client.put.assert_called_once_with("/bump/v2/bids", json_body={"products": [12345], "bid": 0.035})
+
+    def test_no_default_bid(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.tools.listings import bump_listing
+
+        assert not bump_listing(mock_client, listing_id=42)["success"]
+        mock_client.post.assert_not_called()
+        mock_client.put.assert_not_called()
+
+    def test_unavailable_bid(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.tools.listings import bump_listing
+
+        mock_client.get.return_value = {"bids": [{"bid_percentage": 0.035}]}
+        assert not bump_listing(mock_client, listing_id=42, bid_percent=5)["success"]
+        mock_client.put.assert_not_called()
 
     def test_missing_listing_id(self, mock_client: MagicMock) -> None:
         from reverb_mcp.tools.listings import bump_listing
@@ -292,8 +326,9 @@ class TestBumpListing:
         from reverb_mcp.exceptions import ReverbMCPError
         from reverb_mcp.tools.listings import bump_listing
 
-        mock_client.post.side_effect = ReverbMCPError("Error")
-        result = bump_listing(mock_client, listing_id=12345)
+        mock_client.get.return_value = {"bids": [{"bid_percentage": 0.035}]}
+        mock_client.put.side_effect = ReverbMCPError("Error")
+        result = bump_listing(mock_client, listing_id=12345, bid_percent=3.5)
         assert result["success"] is False
 
 
@@ -383,29 +418,26 @@ class TestUpdateListingImages:
 class TestCreateSale:
     """Tests for create_sale tool."""
 
-    def test_success_with_percentage(self, mock_client: MagicMock) -> None:
-        mock_client.post.return_value = {"id": 99}
-
+    def test_enroll(self, mock_client: MagicMock) -> None:
         from reverb_mcp.tools.listings import create_sale
 
-        result = create_sale(mock_client, listing_id=12345, percentage=10)
-        assert result["success"] is True
-        assert result["data"]["listing_id"] == 12345
-        assert result["data"]["created"] is True
-        payload = mock_client.post.call_args[1]["json_body"]
-        assert payload["percentage"] == 10
+        mock_client.post.return_value = {"results": [{"listing_id": "42", "success": True}]}
+        result = create_sale(mock_client, listing_id=42, sale_id=7)
+        assert result["data"]["added"]
+        mock_client.post.assert_called_once_with("/sales/7/listings", json_body={"listing_ids": ["42"]})
 
-    def test_success_with_sale_price(self, mock_client: MagicMock) -> None:
-        mock_client.post.return_value = {"id": 99}
-
+    def test_no_sale(self, mock_client: MagicMock) -> None:
         from reverb_mcp.tools.listings import create_sale
 
-        result = create_sale(mock_client, listing_id=12345, sale_price="999.00")
-        assert result["success"] is True
-        assert result["data"]["listing_id"] == 12345
-        assert result["data"]["created"] is True
-        payload = mock_client.post.call_args[1]["json_body"]
-        assert payload["sale_price"] == "999.00"
+        assert not create_sale(mock_client, listing_id=42)["success"]
+        mock_client.post.assert_not_called()
+
+    @pytest.mark.parametrize("row", [{"listing_id": 42, "success": False}, {"listing_id": 43, "success": True}])
+    def test_rejection(self, mock_client: MagicMock, row: dict[str, Any]) -> None:
+        from reverb_mcp.tools.listings import create_sale
+
+        mock_client.post.return_value = {"results": [row]}
+        assert not create_sale(mock_client, listing_id=42, sale_id=7)["success"]
 
     def test_missing_listing_id(self, mock_client: MagicMock) -> None:
         from reverb_mcp.tools.listings import create_sale
@@ -419,7 +451,7 @@ class TestCreateSale:
         from reverb_mcp.tools.listings import create_sale
 
         mock_client.post.side_effect = ReverbMCPError("Error")
-        result = create_sale(mock_client, listing_id=12345, percentage=10)
+        result = create_sale(mock_client, listing_id=12345, sale_id=7)
         assert result["success"] is False
 
 

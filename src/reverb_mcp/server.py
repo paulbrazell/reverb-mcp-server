@@ -129,7 +129,7 @@ def search_sold_listings(  # noqa: PLR0913
     sort: str | None = None,
     per_page: int | None = None,
 ) -> str:
-    """Search recently sold listings. Convenience wrapper with state=sold forced."""
+    """Search sold listings. Listed prices may differ from final transaction amounts."""
     return json.dumps(
         pricing.search_sold_listings(
             _get_client(),
@@ -149,7 +149,7 @@ def search_sold_listings(  # noqa: PLR0913
 
 @mcp.tool()
 def get_price_guide(query: str) -> str:
-    """Fetch Reverb price guide / comparison shopping data."""
+    """Fetch comparison pages with current asking prices. These do not provide sold medians."""
     return json.dumps(pricing.get_price_guide(_get_client(), query=query))
 
 
@@ -163,11 +163,10 @@ def find_deals(  # noqa: PLR0913
     min_discount_pct: int = 15,
     min_profit_usd: float = 20.0,
 ) -> str:
-    """Find underpriced listings by comparing active prices to Reverb's price guide.
+    """Compare active USD listings against 5 to 10 sold listing prices for the same make, model and condition.
 
-    Scans active listings in a category or keyword search, fetches the Reverb price
-    guide (backed by real sold-price data) per unique make+model, and returns items
-    priced below market median, ranked by estimated profit after fees.
+    Listed amounts can differ from accepted offers. Estimated profit excludes shipping.
+    Fewer than five distinct matches yield a no_comps entry without a profit estimate.
 
     At least one of query or category_uuid is required.
     """
@@ -258,7 +257,7 @@ def update_listing(  # noqa: PLR0913
     upc: str | None = None,
     upc_does_not_apply: bool | None = None,
 ) -> str:
-    """Update an existing Reverb listing."""
+    """Update at least one field. Price changes require price_amount and price_currency together."""
     return json.dumps(
         listings.update_listing(
             _get_client(),
@@ -356,22 +355,15 @@ def delete_listing_image(listing_id: int, image_id: int) -> str:
 
 
 @mcp.tool()
-def bump_listing(listing_id: int) -> str:
-    """Bump a listing to the top of search results."""
-    return json.dumps(listings.bump_listing(_get_client(), listing_id=listing_id))
+def bump_listing(listing_id: int, bid_percent: float) -> str:
+    """Place a paid bump bid. Require an explicit percentage, e.g. 3.5 for 3.5% of a sale."""
+    return json.dumps(listings.bump_listing(_get_client(), listing_id=listing_id, bid_percent=bid_percent))
 
 
 @mcp.tool()
-def create_sale(
-    listing_id: int,
-    *,
-    percentage: int | None = None,
-    sale_price: str | None = None,
-) -> str:
-    """Create a sale on a listing."""
-    return json.dumps(
-        listings.create_sale(_get_client(), listing_id=listing_id, percentage=percentage, sale_price=sale_price)
-    )
+def create_sale(listing_id: int, sale_id: int) -> str:
+    """Add a listing to an existing sale. Create the campaign and set discounts on Reverb first."""
+    return json.dumps(listings.create_sale(_get_client(), listing_id=listing_id, sale_id=sale_id))
 
 
 @mcp.tool()
@@ -468,7 +460,7 @@ def get_negotiations(
     page: int | None = None,
     per_page: int | None = None,
 ) -> str:
-    """Fetch all pending negotiations/offers."""
+    """Fetch seller listing groups and embedded negotiations. Pagination totals refer to listing groups."""
     return json.dumps(negotiations.get_negotiations(_get_client(), page=page, per_page=per_page))
 
 
