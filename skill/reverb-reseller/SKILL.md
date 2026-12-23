@@ -88,7 +88,7 @@ After an order is placed:
 1. **Shipping:** Call `ship_order` with carrier and tracking number. Set `send_notification=true` to email the buyer.
 2. **Communication:** Send a thank-you message via `reply_to_message`.
 3. **Feedback:** After delivery confirmation, call `leave_feedback` with a positive rating.
-4. **Bookkeeping:** Call `get_order_payments` and `get_payout_line_items` to log:
+4. **Bookkeeping** — Read payout rows from `line_items`. Call `get_order_payments` and `get_payout_line_items` to log:
    - Sale price
    - Selling fee (~5%)
    - Payment processing fee (~2.7%)

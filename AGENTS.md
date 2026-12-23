@@ -449,6 +449,8 @@ When building the create/update payload:
 
 ### tools/payments.py
 
+Map Reverb’s payout_line_items to the tool’s line_items field.
+
 | Tool | HTTP | Endpoint | Required Params | Optional Params |
 |---|---|---|---|---|
 | `get_payouts` | GET | `/my/payouts` | — | `created_start_date`, `created_end_date` (ISO8601), `page`, `per_page` |
