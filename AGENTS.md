@@ -424,6 +424,8 @@ When building the create/update payload:
 
 ### tools/pricing.py
 
+Translate price_asc and price_desc to price|asc and price|desc, then sort the returned sample by displayed amount.
+
 | Tool | HTTP | Endpoint | Required Params | Optional Params |
 |---|---|---|---|---|
 | `search_listings` | GET | `/listings` | `query` | `category_uuid`, `condition`, `price_min`, `price_max`, `make`, `model`, `year`, `sort` (price_asc/price_desc/date), `state` (live/sold), `page`, `per_page` |

@@ -28,6 +28,8 @@ You have access to the `reverb-mcp-server`, which provides tools for managing a 
 
 ## Pricing Workflow
 
+Use `sort=price_asc` or `sort=price_desc` for displayed price order within the returned search sample.
+
 When the user wants to price an item:
 
 1. Get the make, model, condition, and any notable features from the user.

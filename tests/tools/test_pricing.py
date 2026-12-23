@@ -20,6 +20,17 @@ def clear_pricing_cache() -> None:
     pricing._cache._store.clear()
 
 
+@pytest.mark.parametrize(("sort", "expected"), [("price_asc", "price|asc"), ("price_desc", "price|desc")])
+def test_price_sort(mock_client: MagicMock, search_listings_response: dict[str, Any], sort: str, expected: str) -> None:
+    from reverb_mcp.tools.pricing import search_listings
+
+    mock_client.get.return_value = search_listings_response
+    result = search_listings(mock_client, query="Roland", sort=sort)
+    assert mock_client.get.call_args.kwargs["params"]["sort"] == expected
+    prices = [float(x["price"]["amount"]) for x in result["data"]["listings"]]
+    assert prices == sorted(prices, reverse=sort == "price_desc")
+
+
 class TestSearchListings:
     """Tests for search_listings tool."""
 
