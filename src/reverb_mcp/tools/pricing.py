@@ -16,6 +16,15 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _DEFAULT_PER_PAGE = 50
+_PRICE_SORTS = {"price_asc": "price|asc", "price_desc": "price|desc"}
+
+
+def _display_price(item: dict[str, Any]) -> float:
+    try:
+        return float(item["price"]["amount"])
+    except (TypeError, ValueError, KeyError):
+        return float("inf")
+
 
 _LISTING_FIELDS: frozenset[str] = frozenset(
     {
@@ -69,7 +78,7 @@ def search_listings(  # noqa: PLR0913
         "make": make,
         "model": model,
         "year": year,
-        "sort": sort,
+        "sort": _PRICE_SORTS.get(sort, sort) if sort else sort,
         "state": state,
     }
     params.update({k: v for k, v in optional.items() if v is not None})
@@ -86,6 +95,9 @@ def search_listings(  # noqa: PLR0913
         logger.exception("search_listings failed")
         return error_result("api_error", str(exc))
 
+    # The API can order converted prices slightly differently from the displayed amount.
+    if sort in _PRICE_SORTS:
+        items.sort(key=_display_price, reverse=sort == "price_desc")
     return success_result(
         {
             "listings": [slim_listing(listing, _LISTING_FIELDS) for listing in items],
