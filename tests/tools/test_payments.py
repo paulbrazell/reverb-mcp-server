@@ -1,6 +1,20 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from unittest.mock import MagicMock
+
 from reverb_mcp.exceptions import ReverbAPIError
+
+
+def test_payout_envelope(mock_client: MagicMock) -> None:
+    from reverb_mcp.tools.payments import get_payout_line_items
+
+    rows = [{"order_id": "42", "sale_price": "100.00"}]
+    mock_client.get.return_value = {"total": 1, "payout_line_items": rows}
+    result = get_payout_line_items(mock_client, payout_id="42")
+    assert result["data"]["line_items"] == rows
 
 
 class TestGetPayouts:

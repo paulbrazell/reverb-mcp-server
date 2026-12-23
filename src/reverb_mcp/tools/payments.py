@@ -70,7 +70,7 @@ def get_payout_line_items(
 
     return success_result(
         {
-            "line_items": response.get("line_items", []),
+            "line_items": response.get("payout_line_items", response.get("line_items", [])),
             "total": response.get("total", 0),
             "_links": response.get("_links", {}),
         }
