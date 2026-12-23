@@ -129,7 +129,7 @@ def search_sold_listings(  # noqa: PLR0913
     sort: str | None = None,
     per_page: int | None = None,
 ) -> str:
-    """Search recently sold listings. Convenience wrapper with state=sold forced."""
+    """Search sold listings. Listed prices may differ from final transaction amounts."""
     return json.dumps(
         pricing.search_sold_listings(
             _get_client(),

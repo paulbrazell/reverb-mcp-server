@@ -70,8 +70,12 @@ def search_listings(  # noqa: PLR0913
         "model": model,
         "year": year,
         "sort": sort,
-        "state": state,
     }
+    if state == "sold":
+        # Reverb accepts state=sold but returns active listings for that parameter.
+        params["show_only_sold"] = "true"
+    elif state is not None:
+        params["state"] = state
     params.update({k: v for k, v in optional.items() if v is not None})
 
     try:
@@ -85,6 +89,12 @@ def search_listings(  # noqa: PLR0913
     except ReverbMCPError as exc:
         logger.exception("search_listings failed")
         return error_result("api_error", str(exc))
+
+    if state == "sold":
+        for item in items:
+            status = item.get("state")
+            if not isinstance(status, dict) or status.get("slug") != "sold":
+                return error_result("api_error", "Reverb returned listings without a verified sold state.")
 
     return success_result(
         {

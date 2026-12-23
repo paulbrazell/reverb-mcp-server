@@ -430,7 +430,7 @@ When building the create/update payload:
 | `search_sold_listings` | GET | `/listings` | `query` | same as above, `state` forced to `sold` |
 | `get_price_guide` | GET | `/comparison_shopping` | `query` | — |
 
-`search_sold_listings` is a convenience wrapper around `search_listings` that forces `state=sold`. Implement it by calling `search_listings` internally.
+`search_sold_listings` calls `search_listings(state="sold")`. Translate that tool argument to `show_only_sold=true` on GET /listings. Reverb ignores the HTTP parameter `state=sold`. Reject sold searches containing any result without `state.slug == "sold"`, including on later pages.
 
 ### tools/shop.py
 

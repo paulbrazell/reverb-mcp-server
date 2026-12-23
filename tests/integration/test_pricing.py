@@ -39,12 +39,12 @@ async def test_search_listings_sort_price_asc(mcp_client: object) -> None:
 
 @pytest.mark.integration
 async def test_search_sold_listings_all_sold(mcp_client: object) -> None:
-    # Reverb sandbox does not reliably filter by state=sold on /listings.
-    # Assert the tool succeeds and returns results; state filtering is not verifiable on sandbox.
     content, _ = await mcp_client.call_tool("search_sold_listings", {"query": "Roland"})
     data = json.loads(content[0].text)
     assert data["success"] is True
-    assert len(data["data"]["listings"]) > 0
+    listings = data["data"]["listings"]
+    assert listings
+    assert all(item["state"]["slug"] == "sold" for item in listings)
 
 
 @pytest.mark.integration
