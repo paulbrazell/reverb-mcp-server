@@ -1,6 +1,23 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from unittest.mock import MagicMock
+
 from reverb_mcp.exceptions import ReverbAPIError
+
+
+def test_seller_groups(mock_client: MagicMock) -> None:
+    from reverb_mcp.tools.negotiations import get_negotiations
+
+    groups = [{"id": 1, "negotiations": [{"id": 42}, {"id": 43}]}]
+    mock_client.get.return_value = {"listings": groups, "total": 1}
+    data = get_negotiations(mock_client, page=2)["data"]
+    mock_client.get.assert_called_once_with("/my/listings/negotiations", params={"page": 2})
+    assert data["listings"] == groups
+    assert data["negotiations"] == groups[0]["negotiations"]
+    assert data["total"] == 1
 
 
 class TestGetNegotiations:
