@@ -30,21 +30,23 @@
 
 | Tool | Method | Endpoint | Required Params | Optional Params |
 |---|---|---|---|---|
-| `search_listings` | GET | `/listings` | `query` | `category_uuid`, `condition`, `price_min`, `price_max`, `make`, `model`, `year`, `sort`, `state`, `page`, `per_page` |
-| `search_sold_listings` | GET | `/listings` | `query` | same as above (state forced to sold) |
+| `search_listings` | GET | `/listings` | `query` or `category_uuid` | `category_uuid`, `condition`, `price_min`, `price_max`, `make`, `model`, `year`, `sort`, `state`, `per_page`, `max_results` |
+| `search_sold_listings` | GET | `/listings` | `query` | same optional filters, except `state` is forced to sold |
 | `get_price_guide` | GET | `/comparison_shopping` | `query` | — |
 | `find_deals` | — | (composite) | `query` or `category_uuid` | `max_price`, `condition`, `min_discount_pct` (default 15), `min_profit_usd` (default 20) |
 
-`find_deals` is a composite tool that fetches active listings, runs price guide lookups per make+model, and returns a unified `deals` list. At least one of `query` or `category_uuid` is required.
+Both search tools automatically fetch pages up to `SEARCH_MAX_RESULTS` (default 100). Use `max_results=1` for a single listing or another positive integer to limit the total returned. `per_page` controls API page size only (default 50).
+
+`find_deals` fetches active listings, checks matching USD sold listing prices per make, model and condition, and returns a unified `deals` list. At least one of `query` or `category_uuid` is required.
 
 ### `find_deals` response shape
 
 Each entry in `deals` has a `no_comps` flag:
 
-- `no_comps: false` - price guide data was available. Entry includes `market_price`, `discount_pct`, `est_profit_usd`, `competition_count`. Sorted by estimated profit descending.
-- `no_comps: true` - no price guide median found (thin market). Entry includes `id`, `title`, `make`, `model`, `condition`, `list_price`, and `no_comps: true`; `market_price`, `discount_pct`, and `est_profit_usd` are `null`. These are the cheapest available listing per make+model, sorted by price ascending, appended after comped deals.
+- `no_comps: false` - at least five matching sold listing prices were available. Entry includes `market_price`, `discount_pct`, `est_profit_usd`, `competition_count`. Sorted by estimated profit descending.
+- `no_comps: true` - fewer than five matching sold listings were available (thin market), or the sold search failed. Entry includes `id`, `title`, `make`, `model`, `condition`, `list_price`, and `no_comps: true`; `market_price`, `discount_pct`, and `est_profit_usd` are `null`. These are the cheapest available listing per make, model and condition, sorted by price ascending, appended after comped deals.
 
-Response also includes `total_deals` (comped entries only), `total_scanned`, and `thin_market_fallbacks` (count of listings that fell back to no-comps mode).
+Response also includes `total_deals` (comped entries only), `total_scanned`, and `thin_market_fallbacks` (count of listings with insufficient comparisons), and `comparison_error_fallbacks` (count of listings affected by a failed sold search). Failed-search entries also include `comparison_error` explaining the failure.
 
 ## Orders
 

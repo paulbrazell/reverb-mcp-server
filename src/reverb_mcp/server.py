@@ -96,8 +96,13 @@ def search_listings(  # noqa: PLR0913
     sort: str | None = None,
     state: str | None = None,
     per_page: int | None = None,
+    max_results: int | None = None,
 ) -> str:
-    """Search Reverb listings. Fetches all pages up to SEARCH_MAX_RESULTS (default 100)."""
+    """Search Reverb listings with automatic pagination.
+
+    Set max_results to limit the total returned (positive integer, capped by
+    SEARCH_MAX_RESULTS, default 100). per_page controls API page size only (default 50).
+    """
     return json.dumps(
         pricing.search_listings(
             _get_client(),
@@ -112,6 +117,7 @@ def search_listings(  # noqa: PLR0913
             sort=sort,
             state=state,
             per_page=per_page,
+            max_results=max_results,
         )
     )
 
@@ -129,8 +135,13 @@ def search_sold_listings(  # noqa: PLR0913
     year: str | None = None,
     sort: str | None = None,
     per_page: int | None = None,
+    max_results: int | None = None,
 ) -> str:
-    """Search sold listings. Listed prices may differ from final transaction amounts."""
+    """Search sold listings. Listed prices may differ from final transaction amounts.
+
+    Set max_results to limit the total returned (positive integer, capped by
+    SEARCH_MAX_RESULTS, default 100). per_page controls API page size only (default 50).
+    """
     return json.dumps(
         pricing.search_sold_listings(
             _get_client(),
@@ -144,6 +155,7 @@ def search_sold_listings(  # noqa: PLR0913
             year=year,
             sort=sort,
             per_page=per_page,
+            max_results=max_results,
         )
     )
 
@@ -167,7 +179,8 @@ def find_deals(  # noqa: PLR0913
     """Compare active USD listings against 5 to 10 sold listing prices for the same make, model and condition.
 
     Listed amounts can differ from accepted offers. Estimated profit excludes shipping.
-    Fewer than five distinct matches yield a no_comps entry without a profit estimate.
+    Fewer than five distinct matches or failed sold searches yield no_comps entries without profit estimates.
+    Failed searches include comparison_error and contribute to comparison_error_fallbacks.
 
     At least one of query or category_uuid is required.
     """

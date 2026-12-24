@@ -19,11 +19,11 @@ Note: apply to mixed-condition medians to estimate value at a specific condition
 
 ## Handling Thin Markets
 
-`find_deals` automatically falls back when fewer than five distinct USD sold listings match for a make+model. Instead of skipping those listings, it returns the cheapest active listing for that model with `no_comps: true` and null market fields.
+`find_deals` automatically falls back when fewer than five distinct USD sold listings match for a make, model and condition, or when the sold search fails. It returns the cheapest active listing in that group with `no_comps: true` and null market fields. Failed searches also include `comparison_error` and contribute to `comparison_error_fallbacks`. Report failed searches separately from thin-market results.
 
 When you see `no_comps: true` entries:
 
-- No sold history to compare against - the price shown is simply the lowest asking price currently listed.
+- Sold pricing evidence is insufficient or unavailable. The price shown is the lowest asking price in the group.
 - You can still act on them: cross-reference manually with `search_sold_listings` or `get_price_guide` to get more context.
 - If you want only arbitrage-qualified results, filter to `no_comps: false` entries.
 

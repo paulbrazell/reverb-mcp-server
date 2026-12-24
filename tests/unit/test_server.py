@@ -174,3 +174,20 @@ def test_listing_performance_calls_through() -> None:
     ):
         assert json.loads(server_module.get_listing_performance(1)) == result
         handler.assert_called_once_with(client.return_value, listing_id=1)
+
+
+def test_search_tools_expose_and_forward_max_results() -> None:
+    mock_result = {"success": True, "data": {"listings": [], "total": 0}, "error": None}
+    for name in ("search_listings", "search_sold_listings"):
+        tool = server_module.mcp._tool_manager.get_tool(name)
+        assert tool is not None
+        assert "max_results" in tool.parameters["properties"]
+        assert "per_page" in tool.description
+        assert "max_results" in tool.description
+        with (
+            patch("reverb_mcp.server._get_client", return_value=MagicMock()),
+            patch(f"reverb_mcp.server.pricing.{name}", return_value=mock_result) as mock_fn,
+        ):
+            result = getattr(server_module, name)(query="test", max_results=1)
+            assert json.loads(result)["success"] is True
+            assert mock_fn.call_args.kwargs["max_results"] == 1

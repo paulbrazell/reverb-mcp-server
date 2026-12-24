@@ -440,9 +440,13 @@ Translate price_asc and price_desc to price|asc and price|desc, then sort the re
 
 | Tool | HTTP | Endpoint | Required Params | Optional Params |
 |---|---|---|---|---|
-| `search_listings` | GET | `/listings` | `query` | `category_uuid`, `condition`, `price_min`, `price_max`, `make`, `model`, `year`, `sort` (price_asc/price_desc/date), `state` (live/sold), `page`, `per_page` |
+| `search_listings` | GET | `/listings` | `query` or `category_uuid` | `category_uuid`, `condition`, `price_min`, `price_max`, `make`, `model`, `year`, `sort` (price_asc/price_desc/date), `state` (live/sold), `per_page`, `max_results` |
 | `search_sold_listings` | GET | `/listings` | `query` | same as above, `state` forced to `sold` |
 | `get_price_guide` | GET | `/comparison_shopping` | `query` | Asking prices only |
+
+Both search tools automatically fetch pages up to `SEARCH_MAX_RESULTS` (default 100). The optional positive `max_results` lowers the limit for an individual search and is part of its cache key. `per_page` controls API page size only (default 50). Use `max_results=1` for a single listing.
+
+`find_deals` preserves the cheapest active listing per make, model and condition when its sold search fails. Return `no_comps: true`, null market and profit fields, a `comparison_error` message, and a separate `comparison_error_fallbacks` count.
 
 `search_sold_listings` calls `search_listings(state="sold")`. Translate that tool argument to `show_only_sold=true` on GET /listings. Reverb ignores the HTTP parameter `state=sold`. Reject sold searches containing any result without `state.slug == "sold"`, including on later pages.
 
