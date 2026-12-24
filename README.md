@@ -80,8 +80,8 @@ reverb-mcp
 
 | Tool | Description |
 |---|---|
-| `search_listings` | Search active listings by make, model, condition |
-| `search_sold_listings` | Search completed sales for price research |
+| `search_listings` | Search active listings by make, model, condition. Optional `max_results` limits total results |
+| `search_sold_listings` | Search completed sales for price research. Optional `max_results` limits total results |
 | `get_price_guide` | Fetch Reverb's price guide estimate |
 
 ### Orders

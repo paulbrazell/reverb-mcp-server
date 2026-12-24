@@ -108,11 +108,12 @@ After an order is placed:
 
 ## Tool Quick Reference
 
-Most-used tools with their required parameters:
+Most-used tools with their required parameters. Both search tools paginate automatically. `per_page` controls API page size, and `max_results` controls the total up to the configured search cap (default 100).
 
 | Tool | Required Params | Notes |
 |---|---|---|
-| `search_sold_listings` | `query` | — |
+| `search_listings` | `query` or `category_uuid` | `max_results=1` for a single listing |
+| `search_sold_listings` | `query` | Optional `max_results` caps total results |
 | `get_listing_performance` | `listing_id` | Engagement and buyer-total rank |
 | `get_price_guide` | `query` | — |
 | `find_deals` | `query` or `category_uuid` | `min_discount_pct` default 15, `min_profit_usd` default 20 |
@@ -181,7 +182,7 @@ Tips:
 
 - Always pass `condition=` when you know the condition tier. Mixed-condition comps skew the median.
 - Default threshold is 15% below median sold. Lower it to 10% for more results, raise to 20%+ for only clear deals.
-- `no_comps: true` entries are not arbitrage-qualified - use them as a price floor reference, then verify with `search_sold_listings`.
+- Use `no_comps: true` entries as an asking-price reference, then verify with `search_sold_listings`. If `comparison_error` is present, report the failed sold search and retry the comparison later.
 - Read `references/arbitrage.md` for fee math, thin market handling, and when to skip a deal.
 
 ### `scan_my_listings_for_underpricing`

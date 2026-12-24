@@ -65,14 +65,22 @@ def search_listings(  # noqa: PLR0913
     sort: str | None = None,
     state: str | None = None,
     per_page: int | None = None,
+    max_results: int | None = None,
 ) -> ToolResult:
-    """Search Reverb listings with optional filters. Fetches all pages up to SEARCH_MAX_RESULTS."""
+    """Search listings with optional filters and a per-request result limit."""
     if not query and not category_uuid:
         return error_result("validation_error", "Either query or category_uuid is required.")
 
-    params: dict[str, Any] = {
-        "per_page": per_page if per_page is not None else _DEFAULT_PER_PAGE,
-    }
+    if max_results is not None and max_results <= 0:
+        return error_result("validation_error", "max_results must be a positive integer.")
+
+    limit = config.SEARCH_MAX_RESULTS
+    page_size = per_page if per_page is not None else _DEFAULT_PER_PAGE
+    if max_results is not None:
+        limit = min(max_results, limit)
+        page_size = min(page_size, limit)
+
+    params: dict[str, Any] = {"per_page": page_size}
     optional: dict[str, Any] = {
         "query": query,
         "category_uuid": category_uuid,
@@ -97,7 +105,7 @@ def search_listings(  # noqa: PLR0913
             "/listings",
             params=params,
             result_key="listings",
-            max_items=config.SEARCH_MAX_RESULTS,
+            max_items=limit,
         )
     except ReverbMCPError as exc:
         logger.exception("search_listings failed")
@@ -228,7 +236,7 @@ def find_deals(  # noqa: PLR0912 PLR0913 -- composite tool with multiple groupin
     """Compare active USD listings against 5 to 10 matching sold listing prices.
 
     Listed amounts can differ from accepted offers. Estimated profit excludes shipping.
-    Fewer than five distinct matches yield a no_comps entry without a profit estimate.
+    Fewer than five distinct matches or a failed sold search yield a no_comps entry without a profit estimate.
 
     Args:
         client: Reverb API client.
@@ -274,15 +282,19 @@ def find_deals(  # noqa: PLR0912 PLR0913 -- composite tool with multiple groupin
     comped_deals: list[dict[str, Any]] = []
     no_comps_deals: list[dict[str, Any]] = []
     thin_market_count = 0
+    comparison_error_count = 0
 
     for (make, model, grade), group in groups.items():
         prices = _sold_prices(client, make=make, model=model, condition=grade) if grade else []
-        if prices is None:
-            logger.warning("Sold search failed for %s %s", make, model)
-            continue
-        if len(prices) < _MIN_COMPS:
-            thin_market_count += len(group)
+        if prices is None or len(prices) < _MIN_COMPS:
             entry = _cheapest_in_group(group, make, model)
+            if prices is None:
+                logger.warning("Sold search failed for %s %s", make, model)
+                comparison_error_count += len(group)
+                if entry is not None:
+                    entry["comparison_error"] = "Sold listing search failed."
+            else:
+                thin_market_count += len(group)
             if entry is not None:
                 no_comps_deals.append(entry)
             continue
@@ -330,5 +342,6 @@ def find_deals(  # noqa: PLR0912 PLR0913 -- composite tool with multiple groupin
             "total_deals": len(comped_deals),
             "total_scanned": len(active_listings),
             "thin_market_fallbacks": thin_market_count,
+            "comparison_error_fallbacks": comparison_error_count,
         }
     )

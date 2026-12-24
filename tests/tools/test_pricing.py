@@ -417,8 +417,8 @@ class TestFindDeals:
         mock_search.assert_called_once()
         assert result["data"]["deals"][0]["competition_count"] == 2
 
-    def test_sold_comps_failure_skips_item(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
-        """A sold sample failure for one make+model skips that item without failing overall."""
+    def test_sold_comps_failure_preserves_item(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
+        """A failed comparison preserves the fallback alongside qualified deals."""
         active = [
             self._listing(1, "Make Noise", "Morphagene", "300.00"),
             self._listing(2, "Mutable Instruments", "Braids", "200.00"),
@@ -436,8 +436,14 @@ class TestFindDeals:
         result = find_deals(mock_client, category_uuid="uuid")
 
         assert result["success"] is True
-        assert len(result["data"]["deals"]) == 1
+        assert len(result["data"]["deals"]) == 2
         assert result["data"]["deals"][0]["make"] == "Mutable Instruments"
+        fallback = result["data"]["deals"][1]
+        assert fallback["make"] == "Make Noise"
+        assert fallback["no_comps"] is True
+        assert fallback["comparison_error"]
+        assert result["data"]["total_deals"] == 1
+        assert result["data"]["comparison_error_fallbacks"] == 1
 
     def test_result_metadata_fields(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
         """total_scanned, total_deals, and thin_market_fallbacks are present and accurate."""
@@ -462,6 +468,7 @@ class TestFindDeals:
         assert data["total_scanned"] == 2
         assert data["total_deals"] == 1  # only comped deals count
         assert data["thin_market_fallbacks"] == 1
+        assert data["comparison_error_fallbacks"] == 0
         # thin-market item still appears in deals with no_comps=True
         no_comps = [d for d in data["deals"] if d["no_comps"]]
         assert len(no_comps) == 1
@@ -583,3 +590,84 @@ def test_search_shipping(mock_client: MagicMock, search_listings_response: dict[
     mock_client.get.return_value = search_listings_response
     result = search_listings(mock_client, query="Roland")
     assert result["data"]["listings"][0]["shipping"]["user_region_rate"]["rate"]["amount"] == "10.25"
+
+
+@pytest.mark.parametrize("sold", [False, True])
+def test_search_max_results_limits_pagination(mock_client: MagicMock, sold: bool) -> None:
+    from reverb_mcp.tools.pricing import search_listings, search_sold_listings
+
+    search = search_sold_listings if sold else search_listings
+    mock_client.get.return_value = {
+        "listings": [{"id": i, "state": {"slug": "sold" if sold else "live"}} for i in (1, 2)],
+        "_links": {"next": {"href": "/listings?page=2"}},
+    }
+    result = search(mock_client, query="test limit", max_results=1)
+    assert result["success"] is True
+    assert result["data"]["total"] == 1
+    assert result["data"]["listings"][0]["id"] == 1
+    mock_client.get.assert_called_once()
+    assert mock_client.get.call_args.kwargs["params"]["per_page"] == 1
+
+
+def test_search_limit_and_page_size_independent(mock_client: MagicMock, mocker: MockerFixture) -> None:
+    from reverb_mcp.tools.pricing import search_listings
+
+    mocker.patch("reverb_mcp.config.SEARCH_MAX_RESULTS", 3)
+    mock_client.get.side_effect = [
+        {"listings": [{"id": 1}], "_links": {"next": {"href": "/listings?page=2"}}},
+        {"listings": [{"id": 2}], "_links": {"next": {"href": "/listings?page=3"}}},
+        {"listings": [{"id": 3}], "_links": {"next": {"href": "/listings?page=4"}}},
+    ]
+    result = search_listings(mock_client, query="test cap", max_results=10, per_page=1)
+    assert result["data"]["total"] == 3
+    assert mock_client.get.call_count == 3
+    assert mock_client.get.call_args_list[0].kwargs["params"]["per_page"] == 1
+
+
+@pytest.mark.parametrize("sold", [False, True])
+def test_search_limit_has_distinct_cache_entries(mock_client: MagicMock, sold: bool) -> None:
+    from reverb_mcp.tools.pricing import search_listings, search_sold_listings
+
+    search = search_sold_listings if sold else search_listings
+    mock_client.get.return_value = {
+        "listings": [{"id": i, "state": {"slug": "sold" if sold else "live"}} for i in range(3)],
+    }
+    for limit in (1, 2, 1):
+        result = search(mock_client, query="cache limits", max_results=limit)
+        assert result["data"]["total"] == limit
+    assert mock_client.get.call_count == 2
+
+
+@pytest.mark.parametrize("limit", [0, -1])
+def test_invalid_search_limit(mock_client: MagicMock, limit: int) -> None:
+    from reverb_mcp.tools.pricing import search_listings
+
+    result = search_listings(mock_client, query="invalid limit", max_results=limit)
+    assert result["success"] is False
+    assert result["error"]["code"] == "validation_error"
+    assert "max_results" in result["error"]["message"]
+    mock_client.get.assert_not_called()
+
+
+def test_failed_sold_search_returns_cheapest_and_reports_failure(mock_client: MagicMock) -> None:
+    from reverb_mcp.tools.pricing import find_deals
+
+    active = [
+        TestFindDeals._listing(1, "Acme", "Fuzz", "200"),
+        TestFindDeals._listing(2, "Acme", "Fuzz", "100"),
+        TestFindDeals._listing(3, "Acme", "Delay", "150"),
+    ]
+    mock_client.get.side_effect = [{"listings": active}, ReverbAPIError("Unavailable"), {"listings": []}]
+    result = find_deals(mock_client, query="Acme")
+    assert result["success"] is True
+    data = result["data"]
+    assert data["total_deals"] == 0
+    assert data["comparison_error_fallbacks"] == 2
+    assert data["thin_market_fallbacks"] == 1
+    assert [deal["id"] for deal in data["deals"]] == [2, 3]
+    failed, thin = data["deals"]
+    assert failed["no_comps"] is True
+    assert failed["market_price"] is None
+    assert failed["est_profit_usd"] is None
+    assert failed["comparison_error"]
+    assert "comparison_error" not in thin
