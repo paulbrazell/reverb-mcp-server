@@ -5,14 +5,36 @@
       "title": "Roland Juno-106",
       "make": "Roland",
       "model": "Juno-106",
-      "condition": {"display_name": "Excellent"},
-      "price": {"amount": "1299.00", "currency": "USD"},
+      "condition": {
+        "display_name": "Excellent"
+      },
+      "price": {
+        "amount": "1299.00",
+        "currency": "USD"
+      },
       "inventory": 1,
-      "state": {"slug": "live"},
+      "state": {
+        "slug": "live"
+      },
       "created_at": "2024-01-15T10:00:00Z",
       "published_at": "2024-01-15T10:05:00Z",
       "slug": "roland-juno-106",
-      "sku": "JUNO-001"
+      "sku": "JUNO-001",
+      "stats": {
+        "views": 40,
+        "watches": 8
+      },
+      "shipping": {
+        "user_region_rate": {
+          "region_code": "US_CON",
+          "rate": {
+            "amount": "10.25",
+            "currency": "USD"
+          },
+          "carrier_calculated": true,
+          "destination_postal_code_needed": true
+        }
+      }
     }
   ],
   "total": 1,

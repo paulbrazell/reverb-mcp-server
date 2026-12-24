@@ -36,12 +36,18 @@ def get_negotiations(
     listings = response.get("listings", [])
     offers = response.get("negotiations")
     if offers is None:
-        offers = [offer for row in listings for offer in (row.get("negotiations") or [])]
+        offers = [
+            offer
+            for row in listings
+            for offer in (row.get("negotiations") or (row.get("_embedded") or {}).get("negotiations") or [])
+        ]
     return success_result(
         {
             "listings": listings,
             "negotiations": offers,
-            "total": response.get("total", 0),
+            "total": response.get("total", len(listings)),
+            "current_page": response.get("current_page"),
+            "total_pages": response.get("total_pages"),
             "_links": response.get("_links", {}),
         }
     )

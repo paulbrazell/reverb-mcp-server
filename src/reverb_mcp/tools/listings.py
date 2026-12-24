@@ -31,6 +31,9 @@ _LISTING_FIELDS: frozenset[str] = frozenset(
         "published_at",
         "slug",
         "sku",
+        "stats",
+        "shipping",
+        "shop_id",
     }
 )
 
@@ -196,6 +199,13 @@ def get_listing(client: ReverbClient, *, listing_id: int) -> ToolResult:
         "price",
         "state",
         "photos",
+        "stats",
+        "shipping",
+        "published_at",
+        "shop_id",
+        "offer_count",
+        "typical_new_price_display",
+        "comparison_shopping_page_id",
         "sku",
         "slug",
         "description",

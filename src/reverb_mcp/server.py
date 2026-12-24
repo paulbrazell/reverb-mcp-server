@@ -20,6 +20,7 @@ from reverb_mcp.tools import (
     negotiations,
     orders,
     payments,
+    performance,
     pricing,
     reference,
     shop,
@@ -298,8 +299,19 @@ def end_listing(listing_id: int, reason: str) -> str:
 
 @mcp.tool()
 def get_listing(listing_id: int) -> str:
-    """Fetch a single listing by ID."""
+    """Fetch listing details including stats, offer count, regional shipping and typical new price."""
     return json.dumps(listings.get_listing(_get_client(), listing_id=listing_id))
+
+
+@mcp.tool()
+def get_listing_performance(listing_id: int) -> str:
+    """Analyze one live listing. Save and offer rates are percentages of views.
+
+    Compare item price plus regional shipping before tax against matching live
+    listings by make, model, condition, currency and region. Rank 1 is cheapest.
+    Discount uses item price versus typical new USD price. Missing metrics are null.
+    """
+    return json.dumps(performance.get_listing_performance(_get_client(), listing_id=listing_id))
 
 
 @mcp.tool()
@@ -311,7 +323,7 @@ def find_my_listings(
     per_page: int | None = None,
     force_refresh: bool = False,
 ) -> str:
-    """Fetch your own listings. Defaults to state=all. Set force_refresh=true to bypass cache."""
+    """Fetch listings with stats and shipping. Defaults to state=all. Use force_refresh to bypass cache."""
     return json.dumps(
         listings.find_my_listings(  # type: ignore[call-arg]  # force_refresh is popped by make_cached wrapper
             _get_client(),

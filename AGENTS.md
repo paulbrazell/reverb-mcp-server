@@ -45,6 +45,7 @@ reverb-mcp-server/
 │       │   ├── reference.py
 │       │   ├── pricing.py
 │       │   ├── listings.py
+│       │   ├── performance.py
 │       │   ├── orders.py
 │       │   ├── negotiations.py
 │       │   ├── shop.py
@@ -389,7 +390,8 @@ Every tool function lives in `tools/` and returns `ToolResult`. Each tool receiv
 | `publish_listing` | PUT | `/listings/{listing_id}` | `listing_id` | — (sends `{"publish": "true"}`) |
 | `end_listing` | PUT | `/my/listings/{listing_id}/state/end` | `listing_id`, `reason` (`not_sold` or `reverb_sale`) | — |
 | `get_listing` | GET | `/listings/{listing_id}` | `listing_id` | — |
-| `find_my_listings` | GET | `/my/listings` | — | `sku`, `state` (all/live/draft/ended), `query`, `page`, `per_page` |
+| `find_my_listings` | GET | `/my/listings` | — | `sku`, `state` (all/live/draft/ended), `query`, `per_page`, `force_refresh` |
+| `get_listing_performance` | GET | `/listings/{listing_id}` and `/listings` | `listing_id` (positive integer) | — |
 | `delete_draft` | DELETE | `/listings/{listing_id}` | `listing_id` | — |
 | `update_listing_images` | PUT | `/listings/{listing_id}` | `listing_id`, `photos` (list of URLs) | `photo_upload_method` (`override_position` to reorder) |
 | `delete_listing_image` | DELETE | `/listings/{listing_id}/images/{image_id}` | `listing_id`, `image_id` | — |
@@ -406,6 +408,12 @@ When building the create/update payload:
 - Wrap `category_uuids` into `{"categories": [{"uuid": "..."}, ...]}`.
 - Pass `photos` as a flat list of URL strings.
 - Pass `videos` as `[{"link": "..."}]`.
+
+### tools/performance.py
+
+`find_my_listings` retains `stats.views`, `stats.watches`, `shipping` and `shop_id`. Listing detail also retains `published_at`, `offer_count`, `typical_new_price_display` and `comparison_shopping_page_id`. Search preserves shipping and shop ID. Keep these fields optional and test both populated and missing values.
+
+`get_listing_performance(listing_id)` is read-only. Use fractional UTC days since publication and compute save and offer percentages per view. Keep undefined rates null. Add only same-currency regional shipping to the ask. Calculate the typical-new discount on the item alone for recognized USD displays. Rank by estimated buyer total within the live search sample (up to SEARCH_MAX_RESULTS). Match make, model, condition, currency and region. Exclude the subject, duplicate IDs and known same-shop listings. Preserve engagement on search failure with `competition_error`. Test no matches, missing shipping, explicit zero rates and date offsets.
 
 ### tools/orders.py
 

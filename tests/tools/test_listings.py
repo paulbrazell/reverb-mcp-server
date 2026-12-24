@@ -571,3 +571,25 @@ def test_empty_listing_write_is_unconfirmed(operation: str, status: int, mocker:
     assert result["success"] is False
     assert "listing ID" in result["error"]["message"]
     assert "before retrying" in result["error"]["message"]
+
+
+def test_performance_fields(
+    mock_client: MagicMock, listing_response: dict[str, Any], my_listings_response: dict[str, Any]
+) -> None:
+    from reverb_mcp.tools import listings
+
+    mock_client.get.return_value = listing_response
+    detail = listings.get_listing(mock_client, listing_id=12345)["data"]
+    for key in (
+        "stats",
+        "shipping",
+        "offer_count",
+        "typical_new_price_display",
+        "comparison_shopping_page_id",
+        "published_at",
+    ):
+        assert detail[key] == listing_response[key]
+    mock_client.get.return_value = my_listings_response
+    row = listings.find_my_listings(mock_client, state="live", force_refresh=True)["data"]["listings"][0]
+    assert row["stats"]["watches"] == 8
+    assert row["shipping"]["user_region_rate"]["destination_postal_code_needed"]

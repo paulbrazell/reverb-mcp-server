@@ -1,0 +1,7 @@
+{
+  "listings": [{"id": 43, "_embedded": {"negotiations": [{"id": 3}]}}],
+  "total": 2,
+  "current_page": 2,
+  "total_pages": 2,
+  "_links": {}
+}

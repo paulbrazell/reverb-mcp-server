@@ -4,7 +4,7 @@ description: >
   Expert guidance for selling musical production equipment on Reverb.com
   using the reverb-mcp-server. Use this skill whenever the user wants to
   list gear on Reverb, price items for resale, manage orders, optimize
-  listings, research market value of musical equipment, run a Reverb
+  listings, assess engagement and shipping competitiveness, research market value of musical equipment, run a Reverb
   shop, handle offers/negotiations, find arbitrage deals, scan for
   underpriced listings, or asks anything about selling on Reverb. Also
   trigger when the user mentions "Reverb", "reverb.com", "sell my gear",
@@ -57,6 +57,13 @@ When the user wants to list an item:
 
 Read `references/listing_optimization.md` for title formulas, photo guidance, and category-specific tips.
 
+## Listing performance
+
+1. Start with `find_my_listings(state="live", force_refresh=true)` for a fresh shop snapshot. Sum available views and watches. For the shop save rate, divide total watches by total views over rows with both counts.
+2. Call `get_listing_performance(listing_id=...)` for each listing under review. Report days live, views per day, saves, offers and both rates. Use the cumulative offer count for interest and `get_negotiations` for outstanding work. A listing group can contain several offers.
+3. Compare the buyer total with the regional competitor median and report the sample size. Rank 1 is cheapest. Flag small samples, missing data and shipping that erodes the savings versus new. Verify variants before recommending a price change.
+4. Treat this as a snapshot. Only describe trends if an earlier observation is available. See `references/api_tool_reference.md` for field definitions.
+
 ## Daily Seller Operations
 
 When the user wants a status update or daily check-in:
@@ -106,6 +113,7 @@ Most-used tools with their required parameters:
 | Tool | Required Params | Notes |
 |---|---|---|
 | `search_sold_listings` | `query` | — |
+| `get_listing_performance` | `listing_id` | Engagement and buyer-total rank |
 | `get_price_guide` | `query` | — |
 | `find_deals` | `query` or `category_uuid` | `min_discount_pct` default 15, `min_profit_usd` default 20 |
 | `create_listing` | `make`, `model`, `condition_uuid`, `price_amount`, `price_currency` | — |
