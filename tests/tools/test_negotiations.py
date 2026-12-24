@@ -100,3 +100,14 @@ class TestRespondToOffer:
 
         result = respond_to_offer(mock_client, negotiation_id=123, action="accept")
         assert result["success"] is False
+
+
+def test_grouped_offers_and_pagination(mock_client, negotiation_response) -> None:
+    from reverb_mcp.tools.negotiations import get_negotiations
+
+    mock_client.get.return_value = negotiation_response
+    data = get_negotiations(mock_client, page=2, per_page=1)["data"]
+    mock_client.get.assert_called_once_with("/my/listings/negotiations", params={"page": 2, "per_page": 1})
+    assert data["negotiations"] == [{"id": 3}]
+    assert data["total"] == 2
+    assert data["listings"] == negotiation_response["listings"]

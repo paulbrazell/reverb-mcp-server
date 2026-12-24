@@ -9,13 +9,22 @@
 | `publish_listing` | PUT | `/listings/{listing_id}` | `listing_id` | — |
 | `end_listing` | PUT | `/my/listings/{listing_id}/state/end` | `listing_id`, `reason` | — |
 | `get_listing` | GET | `/listings/{listing_id}` | `listing_id` | — |
-| `find_my_listings` | GET | `/my/listings` | — | `sku`, `state`, `query`, `page`, `per_page` |
+| `find_my_listings` | GET | `/my/listings` | — | `sku`, `state`, `query`, `per_page`, `force_refresh` |
+| `get_listing_performance` | GET | `/listings/{listing_id}` and `/listings` | `listing_id` (positive integer) | — |
 | `delete_draft` | DELETE | `/listings/{listing_id}` | `listing_id` | — |
 | `update_listing_images` | PUT | `/listings/{listing_id}` | `listing_id`, `photos` | `photo_upload_method` |
 | `delete_listing_image` | DELETE | `/listings/{listing_id}/images/{image_id}` | `listing_id`, `image_id` | — |
 | `bump_listing` | PUT | `/bump/v2/bids` | `listing_id`, `bid_percent` (3.5 means 3.5%) | — |
 | `create_sale` | POST | `/sales/{sale_id}/listings` | `listing_id`, existing `sale_id` | — |
 | `send_direct_offer` | POST | from listing `_links` | `listing_id`, `price` | `shipping` |
+
+### Reading performance
+
+- Shop listings expose `stats.views`, `stats.watches` and `shipping`. Detail adds `offer_count`, `typical_new_price_display` and `comparison_shopping_page_id` when available.
+- `days_listed` measures elapsed 24-hour periods since publication, including fractions. `views_per_day` uses the unrounded age. `save_rate_pct` and `offer_rate_pct` are watches and offers per 100 views. Undefined metrics are null.
+- `buyer_total` adds the regional shipping estimate to the item ask before tax. Check `shipping.destination_postal_code_needed` before quoting a buyer. A missing rate leaves the total unknown. `discount_vs_new_pct` compares the item alone to the displayed typical new USD price.
+- `competition.count` counts distinct other live listings with matching make, model, condition, region and currency and a known shipping rate. Known same-shop listings are excluded. Searches sample up to 100 results and may be cached for 15 minutes. `competition.rank` is one plus the number strictly cheaper. Show the rank out of count plus one. `median_buyer_total` and rank are null for no matches. Check `competition_error` when the comparison is unavailable.
+- `get_negotiations` returns listing groups and flattened offers. Pagination totals count groups. Historical offer counts do not reveal accepted prices.
 
 ## Pricing
 

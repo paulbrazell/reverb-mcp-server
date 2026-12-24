@@ -26,13 +26,46 @@
     "description": "Live"
   },
   "photos": [
-    {"_links": {"large_crop": {"href": "https://images.reverb.com/image/upload/photo1.jpg"}}}
+    {
+      "_links": {
+        "large_crop": {
+          "href": "https://images.reverb.com/image/upload/photo1.jpg"
+        }
+      }
+    }
   ],
   "offers_enabled": true,
   "inventory": 1,
   "_links": {
-    "self": {"href": "/api/listings/12345"},
-    "edit": {"href": "/api/listings/12345"},
-    "end": {"href": "/api/my/listings/12345/state/end"}
-  }
+    "self": {
+      "href": "/api/listings/12345"
+    },
+    "edit": {
+      "href": "/api/listings/12345"
+    },
+    "end": {
+      "href": "/api/my/listings/12345/state/end"
+    }
+  },
+  "stats": {
+    "views": 40,
+    "watches": 8
+  },
+  "shipping": {
+    "user_region_rate": {
+      "region_code": "US_CON",
+      "rate": {
+        "amount": "10.25",
+        "currency": "USD"
+      },
+      "carrier_calculated": true,
+      "destination_postal_code_needed": true
+    }
+  },
+  "published_at": "2026-12-20T15:00:00-05:00",
+  "offer_count": 2,
+  "typical_new_price_display": {
+    "amount_display": "$1,500.00"
+  },
+  "comparison_shopping_page_id": 555
 }

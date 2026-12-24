@@ -83,3 +83,9 @@ def shipping_regions_response() -> dict[str, Any]:
 def my_listings_response() -> dict[str, Any]:
     """Load tests/fixtures/my_listings.json."""
     return _load_fixture("my_listings.json")
+
+
+@pytest.fixture
+def negotiation_response() -> dict[str, Any]:
+    """Load an example seller page with embedded negotiations."""
+    return _load_fixture("negotiations.json")

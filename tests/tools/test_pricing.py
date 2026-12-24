@@ -575,3 +575,11 @@ class TestFindDeals:
         # thin-market entry second
         assert deals[1]["no_comps"] is True
         assert deals[1]["make"] == "Obscure"
+
+
+def test_search_shipping(mock_client: MagicMock, search_listings_response: dict[str, Any]) -> None:
+    from reverb_mcp.tools.pricing import search_listings
+
+    mock_client.get.return_value = search_listings_response
+    result = search_listings(mock_client, query="Roland")
+    assert result["data"]["listings"][0]["shipping"]["user_region_rate"]["rate"]["amount"] == "10.25"

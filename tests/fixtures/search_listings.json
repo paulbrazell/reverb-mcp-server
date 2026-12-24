@@ -3,16 +3,41 @@
     {
       "id": 11111,
       "title": "Roland Juno-106",
-      "price": {"amount": "1299.00", "currency": "USD"},
-      "condition": {"display_name": "Excellent"},
-      "state": {"slug": "live"}
+      "price": {
+        "amount": "1299.00",
+        "currency": "USD"
+      },
+      "condition": {
+        "display_name": "Excellent"
+      },
+      "state": {
+        "slug": "live"
+      },
+      "shipping": {
+        "user_region_rate": {
+          "region_code": "US_CON",
+          "rate": {
+            "amount": "10.25",
+            "currency": "USD"
+          },
+          "carrier_calculated": true,
+          "destination_postal_code_needed": true
+        }
+      }
     },
     {
       "id": 22222,
       "title": "Roland Juno-106 Synth",
-      "price": {"amount": "1350.00", "currency": "USD"},
-      "condition": {"display_name": "Very Good"},
-      "state": {"slug": "live"}
+      "price": {
+        "amount": "1350.00",
+        "currency": "USD"
+      },
+      "condition": {
+        "display_name": "Very Good"
+      },
+      "state": {
+        "slug": "live"
+      }
     }
   ],
   "total": 2,

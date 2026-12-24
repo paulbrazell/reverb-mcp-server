@@ -41,6 +41,8 @@ _LISTING_FIELDS: frozenset[str] = frozenset(
         "created_at",
         "published_at",
         "slug",
+        "shipping",
+        "shop_id",
     }
 )
 

@@ -33,8 +33,8 @@ class TestServerCreation:
 
         tools = mcp._tool_manager.list_tools()
         # 4 reference + 3 pricing + 1 find_deals + 12 listings + 5 orders
-        # + 2 negotiations + 10 shop + 3 payments = 40
-        assert len(tools) == 40
+        # + 2 negotiations + 10 shop + 3 payments + 1 performance = 41
+        assert len(tools) == 41
 
     def test_main_calls_run(self) -> None:
         with patch("reverb_mcp.server.mcp") as mock_mcp:
@@ -164,3 +164,13 @@ class TestToolHandlers:
             )
             assert json.loads(result)["success"] is True
             mock_fn.assert_called_once()
+
+
+def test_listing_performance_calls_through() -> None:
+    result = {"success": True, "data": {"views": 42}, "error": None}
+    with (
+        patch("reverb_mcp.server._get_client", return_value=MagicMock()) as client,
+        patch("reverb_mcp.server.performance.get_listing_performance", return_value=result) as handler,
+    ):
+        assert json.loads(server_module.get_listing_performance(1)) == result
+        handler.assert_called_once_with(client.return_value, listing_id=1)
